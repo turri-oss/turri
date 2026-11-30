@@ -4,6 +4,7 @@ import { registerEntries } from "../src/entry-renderers.ts";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSidePanel } from "../src/regenerate/side-panel.ts";
+import { PointerHover } from "../src/pointer-hover.ts";
 import { notificationView } from "../src/terminal-notifications.ts";
 import { openTerminal, type OpenTerminal } from "./terminal-session.ts";
 
@@ -69,6 +70,33 @@ it("shows evidence beside pulses and answers a notice only on an explicit choice
   click("Missing prefix");
   click("1. Fix greeting");
   expect(answers).toEqual([["n2", { action: 0 }]]);
+});
+
+it("lights up mark all as read while the pointer is over it, and no longer once it moves away", () => {
+  const { terminal } = open;
+  terminal.inbox.hear({ type: "job", job: pulse({ summary: "change greeting", module: "app", pulse: 1, report: "Greeting updated", details: { passed: true, landed: true } }), final: true });
+  const text = (value: string) => value;
+  const style = { bold: text, accent: text, muted: text, warning: text, button: (value: string, _selected: boolean, hovered = false) => (hovered ? `<${value}>` : `[${value}]`) };
+  // The screen's pointer, as pi's input reaches it: what it is over forgotten at each mouse event, then found again.
+  const pointer = new PointerHover();
+  let redraws = 0;
+  const panel = createSidePanel({ jobs: () => [], map: () => [], style: new Proxy({}, { get: () => text }) as never, rows: () => 30, key: "ctrl+h", back() {}, close() {}, pointer, notifications: notificationView(terminal, style, () => {}, pointer) });
+  const width = 70;
+  const move = (x: number, y: number) => pointer.dispatch(() => panel.handleMouse({ type: "move", button: "none", x, y, width, height: 30, screenX: x, screenY: y, shift: false, alt: false, ctrl: false }), () => void (redraws += 1));
+  const at = (label: string) => {
+    const lines = panel.render(width).map(stripTerminalSequences);
+    const y = lines.findIndex((line) => line.includes(label));
+    return { x: lines[y]!.indexOf(label) + 1, y };
+  };
+  panel.handleInput("n");
+  expect(panel.render(width).join("\n")).toContain("[ mark all as read ]");
+  const button = at("mark all as read");
+  move(button.x, button.y);
+  expect(panel.render(width).join("\n")).toContain("< mark all as read >");
+  expect(redraws).toBe(1);
+  move(1, button.y + 2);
+  expect(panel.render(width).join("\n")).toContain("[ mark all as read ]");
+  expect(redraws).toBe(2);
 });
 
 it("keeps what turri warned of to read later, but not a provider waited out - the chat says that as it happens", () => {
