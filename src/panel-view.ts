@@ -289,8 +289,8 @@ export function makePanel(session: PanelSource, needsLooking: () => string | und
         const view = createSidePanel({
           notifications: notificationView(session, {
             accent: (text) => theme.fg("accent", text), muted: (text) => theme.fg("muted", text), bold: (text) => theme.bold(text),
-            warning: (text) => theme.fg("warning", text), button: (text, selected) => buttonLabel(theme, text, selected, false, "panel"),
-          }, back),
+            warning: (text) => theme.fg("warning", text), button: (text, selected, hovered = false) => buttonLabel(theme, text, selected, hovered, "panel"),
+          }, back, terminalPointer(tui.terminal)),
           pointer: terminalPointer(tui.terminal),
           tabLabel: (text, active, hovered, role) => buttonLabel(theme, text, active, hovered, role),
           jobs: () => session.jobs(),

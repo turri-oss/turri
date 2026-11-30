@@ -1,5 +1,6 @@
 import { didNotPass, formatDuration, pulseName, type ChatInfo, type Conclusion, type Notice, type NoticeAnswer, type TurriEvent } from "@turri-dev/core";
 import { Container, SelectList, Text, truncateToWidth, visibleWidth, type Component, type TuiMouseEvent } from "@earendil-works/pi-tui";
+import type { PointerHover } from "./pointer-hover.ts";
 import { QuestionDialog, type DialogStyle } from "./question-dialog.ts";
 
 /**
@@ -115,10 +116,14 @@ export interface NotificationsSource {
 /** The notifications tab. Opening or leaving a detail never answers its notice. Only an explicit choice does. */
 interface NotificationStyle extends DialogStyle {
   warning(text: string): string;
-  button(text: string, selected: boolean): string;
+  button(text: string, selected: boolean, hovered?: boolean): string;
 }
 
-export function notificationView(source: NotificationsSource, style: NotificationStyle, leave: () => void) {
+/** What the pointer is over when it is over "mark all as read". */
+const READ_TARGET = "notifications:read";
+
+/** `pointer`: the screen's, shared with every button on it - "mark all as read" lights up while the pointer is over it. */
+export function notificationView(source: NotificationsSource, style: NotificationStyle, leave: () => void, pointer?: PointerHover) {
   const { inbox } = source;
   const { accent, muted } = style;
   const listBox = new Container();
@@ -133,14 +138,21 @@ export function notificationView(source: NotificationsSource, style: Notificatio
       const button = truncateToWidth(readLabel, width);
       const room = width - visibleWidth(button);
       const title = truncateToWidth("notifications", Math.max(0, room - 1), "");
-      return [style.bold(accent(title)) + " ".repeat(room - visibleWidth(title)) + style.button(button, false)];
+      return [style.bold(accent(title)) + " ".repeat(room - visibleWidth(title)) + style.button(button, false, pointer?.target === READ_TARGET)];
     },
     handleMouse(event) {
-      if (event.button !== "left" || (event.type !== "press" && event.type !== "click")) return;
       const inside = event.x >= Math.max(0, event.width - visibleWidth(readLabel)) && event.x < event.width && event.y === 0;
+      // The pointer over it: it lights up - the screen redraws as what the pointer is over changes.
+      if (event.type === "move") {
+        if (!inside) return;
+        if (pointer) pointer.target = READ_TARGET;
+        return { handled: true, render: false };
+      }
+      if (event.button !== "left" || (event.type !== "press" && event.type !== "click")) return;
       const down = pressedRead;
       pressedRead = event.type === "press" && inside;
       if (!inside) return;
+      if (pointer) pointer.target = READ_TARGET;
       if (event.type === "click" && down) markRead();
       return { handled: true };
     },
