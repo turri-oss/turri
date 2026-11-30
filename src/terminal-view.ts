@@ -59,6 +59,19 @@ export interface Terminal extends TerminalChats, PanelSource {
 
 const OUT_OF_REACH_WIDGET = "turri-out-of-reach";
 
+/** The line above a chat's input while it cannot be on harness-model: why, and how it sends again. */
+export function outOfReachLine(outOfReach: ModelOutOfReach): string {
+  switch (outOfReach.why) {
+    case "config-invalid":
+      // /settings cannot change a file that does not parse, nor can the chat: the person puts it right.
+      return `${outOfReach.problem}, so harness-model cannot be read and this chat sends nothing to a model - put the file right, or name harness-model in it once`;
+    case "unknown":
+      return `harness-model ${outOfReach.model} is not a model here, so this chat sends nothing to a model - check harness-model with /settings, or the provider's extension`;
+    case "signed-out":
+      return `${outOfReach.provider} is not signed in, so harness-model ${outOfReach.model} cannot answer and this chat sends nothing to a model - /login, or another harness-model with /settings`;
+  }
+}
+
 export function createTerminal(): Terminal {
   let session: Turri | undefined;
   const turri = (): Turri => {
@@ -107,10 +120,7 @@ export function createTerminal(): Terminal {
   const showOutOfReach = (chat: string, outOfReach: ModelOutOfReach | undefined | null) => {
     const ui = uiOf(chat).ui;
     if (outOfReach === undefined || outOfReach === null) return ui.setWidget(OUT_OF_REACH_WIDGET, undefined);
-    const text =
-      outOfReach.why === "unknown"
-        ? `harness-model ${outOfReach.model} is not a model here, so this chat sends nothing to a model - check harness-model with /settings, or the provider's extension`
-        : `${outOfReach.provider} is not signed in, so harness-model ${outOfReach.model} cannot answer and this chat sends nothing to a model - /login, or another harness-model with /settings`;
+    const text = outOfReachLine(outOfReach);
     ui.setWidget(OUT_OF_REACH_WIDGET, (_tui, theme) => ({ render: (width: number) => [truncateToWidth(theme.fg("warning", text), width, "…")], invalidate() {} }));
   };
 

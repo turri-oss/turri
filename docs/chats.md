@@ -8,7 +8,7 @@ Each chat has its own:
 
 - **history** - what was said in it, and nothing said in another; a chat asked about another's says so and asks;
 - **turns** - a hidden chat keeps working, and starts a turn of its own when a pulse it asked for ends;
-- **model and thinking level** - it starts on `harness-model`, and is put on it again whenever `harness-model` changes; [pi](https://pi.dev)'s `/model` chooses another for it until then. While `harness-model` cannot be reached - no such model here, or its provider not signed in - a line above the input says so, and the chat sends nothing to a model, rather than running on [pi](https://pi.dev)'s own choice: `/login`, or another `harness-model` with `/settings`, and it goes on;
+- **model and thinking level** - it starts on `harness-model`, and is put on it again whenever `harness-model` changes; [pi](https://pi.dev)'s `/model` chooses another for it until then. While `harness-model` cannot be reached - no such model here, its provider not signed in, or a `config.turri.yaml` that [does not parse](config.md#a-config-that-does-not-parse) naming none for certain - a line above the input says why, and the chat sends nothing to a model, rather than running on [pi](https://pi.dev)'s own choice: the footer shows it on `turri/nothing-sent`, turri's stand-in, which ends any turn at once saying why. `/login`, another `harness-model` with `/settings`, or the file put right, and it goes on;
 - **questions** - what it asks waits in it until you look at it.
 
 The session's, shared by every chat:
