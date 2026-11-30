@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { chatTabs, type TabAction } from "../src/chat-tabs.ts";
 import { pressCtrlC, type CtrlCScreen } from "../src/chat-terminal.ts";
 import { Shade, showWaiting, type WaitingScreen } from "../src/chat-waiting.ts";
-import { Container, Text, visibleWidth, type TuiMouseEvent } from "@earendil-works/pi-tui";
+import { Container, parseColor, Text, visibleWidth, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { openTerminal, piApi, standInSession } from "./terminal-session.ts";
 
 const PI = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
@@ -222,6 +222,42 @@ describe("the chat tabs", () => {
     state.busy = false;
     expect(tabs.render(60)[0]).toMatch(/\+ +\*\*\*plain · 2 › $/);
     expect(paint).toBe("panel");
+  });
+
+  it("opens regen beside the chat from the ***plain button, whatever the panel was last left on", async () => {
+    const open = await openTerminal();
+    try {
+      let options: { overlayOptions: { width: number | string } } | undefined;
+      let rendered = "";
+      const tui = { terminal: { columns: 200, rows: 50 }, requestRender() {}, addInputListener: () => () => {}, getFocusedComponent: () => null };
+      // pi's theme with no colours: each styling gives its text back, and every colour is grey.
+      const theme = new Proxy({}, {
+        get: (_target, key) => (key === "colors" ? new Proxy({}, { get: () => parseColor("#808080") }) : (...args: unknown[]) => args.findLast((arg) => typeof arg === "string") ?? ""),
+      });
+      // pi's screen as the panel opens on it: the overlay's options kept, its first frame drawn, and done letting it go.
+      const ui = {
+        custom: (factory: (...args: unknown[]) => { render(width: number): readonly string[]; dispose?(): void }, opened: typeof options) => {
+          options = opened;
+          const component = factory(tui, theme, {}, () => component.dispose?.());
+          rendered = component.render(100).join("\n");
+          return new Promise(() => {});
+        },
+      } as unknown as ExtensionUIContext;
+      const { panel } = open.terminal;
+      // /pulses: over the whole screen, on the pulses.
+      panel.open(ui, "pulses");
+      expect(options?.overlayOptions.width).toBe("100%");
+      panel.close();
+
+      panel.toggle(ui);
+      // Half the screen inside its padding, on the right: the chat keeps the other half.
+      expect(typeof options?.overlayOptions.width).toBe("number");
+      expect(rendered).toContain("No .plain file to map");
+      panel.toggle(ui);
+      expect(panel.visible()).toBe(false);
+    } finally {
+      await open.close();
+    }
   });
 
   it("highlights the close button independently, clears it on leaving and closes the hidden chat without switching", () => {

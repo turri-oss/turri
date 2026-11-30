@@ -145,7 +145,7 @@ export interface SidePanelHost {
   open(ui: ExtensionUIContext, view?: SpecMapState["view"], placement?: "beside"): void;
   /** Opened on a pulse, in the pulse list. */
   openOn(ui: ExtensionUIContext, pulse: string): void;
-  /** Open, or closed when it is open: the tabs' toggle. */
+  /** Open beside the chat on regen, or closed when it is open: the tabs' ***plain button. */
   toggle(ui: ExtensionUIContext): void;
   /** Drawing a regeneration under way: the tabs' spinner. */
   busy(): boolean;
@@ -178,7 +178,7 @@ export function makePanel(session: PanelSource, needsLooking: () => string | und
       if (selectJob(session.jobs(), jobsTree, pulse)) mapState.view = "pulses";
       openPanel(ui);
     },
-    toggle: (ui) => (self.visible() ? self.close() : openPanel(ui)),
+    toggle: (ui) => (self.visible() ? self.close() : openPanel(ui, "map", "beside")),
     busy: () => session.busy(),
     visible: () => panel !== undefined && panel.handle?.isHidden() !== true,
     close: () => panel?.close(),
