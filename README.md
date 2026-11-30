@@ -66,7 +66,7 @@ For more, see [Using **turri**](docs/using.md) and [Examples](examples/README.md
 To run the local version of **turri** instead of the npm package:
 
 ```bash
-git clone git@github.com:turri-oss/turri.git && cd turri
+git clone git@github.com:turri-oss/turri-cli.git && cd turri-cli
 npm install
 npm link        # puts `turri` on your PATH, pointing at this clone
 turri doctor

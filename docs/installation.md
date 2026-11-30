@@ -64,7 +64,7 @@ From 0.2.1 on, turri says so itself: its banner warns, as it starts, when a newe
 To work on turri itself, put the clone on your PATH instead:
 
 ```bash
-git clone git@github.com:turri-oss/turri.git && cd turri
+git clone git@github.com:turri-oss/turri-cli.git && cd turri-cli
 npm install
 npm link              # puts `turri` on your PATH, pointing at this clone
 ```

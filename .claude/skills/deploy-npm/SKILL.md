@@ -110,7 +110,7 @@ gh run view <RUN> --json jobs --jq '.jobs[] | .name as $j | .steps[] | select(.c
 Each job's annotations - a notice or warning is a job that passed without doing its work (`DISCORD_RELEASE_WEBHOOK is not set - no announcement posted`):
 
 ```bash
-gh api repos/turri-oss/turri/check-runs/<job id>/annotations --jq '.[] | "\(.annotation_level): \(.message)"'
+gh api repos/turri-oss/turri-cli/check-runs/<job id>/annotations --jq '.[] | "\(.annotation_level): \(.message)"'
 ```
 
 And the announcement itself, on a release on `latest` - the log line the post prints once Discord took it (the log also shows the script's source, hence the `grep -v`):
@@ -148,5 +148,5 @@ Tell the person: the release's URL, the run's URL, a line per job with its concl
 Read why first - `gh run view <RUN> --log-failed | tail -80` - and tell the person what failed, what the log shows, and the way out below. Each way out waits for their go.
 
 - **Test failed.** Nothing reached npm, but the release and its tag point at a commit whose tests fail. A flake (a timeout, a runner fault): `gh run rerun <RUN> --failed`, then steps 6 to 8 again. A real failure: the fix lands on `main`, and the release is deleted with its tag - `gh release delete v<V> --cleanup-tag --yes` - and cut again from the fixed commit, from step 1.
-- **Publish to npm failed.** `already published`: `<V>` was taken after step 2 - delete the release and its tag as above and release the next version. An authentication error (`E404` or `ENEEDAUTH` on publish): npm's trusted publisher no longer matches - on npmjs.com the package must trust `turri-oss/turri`, the workflow `publish.yml` and the environment `npm` (`docs/development.md`); once the person has fixed it, `gh run rerun <RUN> --failed`. Anything else: the log decides.
+- **Publish to npm failed.** `already published`: `<V>` was taken after step 2 - delete the release and its tag as above and release the next version. An authentication error (`E404` or `ENEEDAUTH` on publish): npm's trusted publisher no longer matches - on npmjs.com the package must trust `turri-oss/turri-cli`, the workflow `publish.yml` and the environment `npm` (`docs/development.md`); once the person has fixed it, `gh run rerun <RUN> --failed`. Anything else: the log decides.
 - **Announce on Discord failed, or passed with a notice.** npm has the release; only the post is missing. Once the cause is fixed (the `DISCORD_RELEASE_WEBHOOK` secret, say), announce it again - `gh workflow run publish.yml -f tag=v<V>` - and follow that run as in steps 6 and 7: there, only Announce on Discord runs, and it succeeds.

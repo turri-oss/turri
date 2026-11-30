@@ -31,9 +31,9 @@ Use this shape:
 # turri-app: <the change, in a few words>
 
 You are in turri-app (the turri desktop). It pins `@turri-dev/cli` `<version>`, turri at `<sha>`. turri (the clone at
-`../turri`) is now at `<sha>`<, with ... in the working tree, not yet committed>.
+`../turri-cli`) is now at `<sha>`<, with ... in the working tree, not yet committed>.
 
-Read first: <turri's docs/ pages that describe the change, and `git -C ../turri diff <sha> -- <paths>`>.
+Read first: <turri's docs/ pages that describe the change, and `git -C ../turri-cli diff <sha> -- <paths>`>.
 
 ## What changed in turri
 
