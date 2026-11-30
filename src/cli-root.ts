@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ClientInfo } from "@turri-dev/core";
 
@@ -57,12 +57,55 @@ export function clientInfo(mode: string, identity: ReturnType<typeof turriIdenti
  * and pi's beside it. pi's own `--version` says only pi's, which read as turri's.
  */
 export function versionLine(core: CoreVersion, identity: ReturnType<typeof turriIdentity> = turriIdentity()): string {
-  const clone = (commit: string | null, changed: boolean | null) => (commit !== null ? `, from a clone, ${commit.slice(0, 7)}${changed === true ? " with changes" : ""}` : "");
   const under = [
-    ...(core.version !== null ? [`core ${core.version}${clone(core.commit, core.changed)}`] : []),
+    ...(core.version !== null ? [`core ${core.version}${fromClone(core.commit, core.changed)}`] : []),
     ...(core.pi !== null ? [`pi ${core.pi}`] : []),
   ];
-  return `turri ${identity.version ?? "0.0.0"}${clone(identity.git_commit, identity.git_dirty)}${under.length > 0 ? ` (${under.join("; ")})` : ""}`;
+  return `turri ${identity.version ?? "0.0.0"}${fromClone(identity.git_commit, identity.git_dirty)}${under.length > 0 ? ` (${under.join("; ")})` : ""}`;
+}
+
+/** A clone's commit, as the version line and the banner say it: nothing when it is no clone. */
+const fromClone = (commit: string | null, changed: boolean | null) => (commit !== null ? `, from a clone, ${commit.slice(0, 7)}${changed === true ? " with changes" : ""}` : "");
+
+/** Where the core this turri runs is: its package's folder, and whether Node runs its TypeScript sources or its dist/. */
+export interface CorePlace {
+  root: string;
+  sources: boolean;
+}
+
+/**
+ * The core this process imports - inside this turri's node_modules as npm installs it, or a checkout `npm run link:core`
+ * linked - and whether Node took its sources, as it does only under `--conditions=turri-source`. Nothing when it cannot be
+ * resolved.
+ */
+export function corePlace(resolve: () => string = () => import.meta.resolve("@turri-dev/core")): CorePlace | undefined {
+  let file: string;
+  try {
+    file = fileURLToPath(resolve());
+  } catch {
+    return undefined;
+  }
+  for (let dir = dirname(file); ; ) {
+    try {
+      if ((JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: unknown }).name === "@turri-dev/core") return { root: dir, sources: extname(file) === ".ts" };
+    } catch {
+      /* not here: up */
+    }
+    const up = dirname(dir);
+    if (up === dir) return undefined;
+    dir = up;
+  }
+}
+
+/**
+ * The banner's line on the core: its version - and, from a clone, its commit, where the clone is and whether its sources
+ * run. `warn` when a clone runs from its dist/, which is as old as its last build.
+ */
+export function coreLine(core: CoreVersion, place: CorePlace | undefined): { text: string; warn: boolean } {
+  const text = `core ${core.version ?? "?"}${fromClone(core.commit, core.changed)}`;
+  if (place === undefined || (core.commit === null && !place.sources)) return { text, warn: false };
+  if (place.sources) return { text: `${text} - ${place.root}, from its sources`, warn: false };
+  return { text: `${text} - ${place.root}, from its dist/ build, not its sources (NODE_OPTIONS=--conditions=turri-source runs them)`, warn: true };
 }
 
 /** The core's version as `/system`'s coreVersion gives it - and the pi under it. */

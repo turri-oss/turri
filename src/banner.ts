@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { allocateImageId, Box, type Component, getCapabilities, getPngDimensions, type ImageDimensions, renderImage, Text, type TUI, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { BANNER_ENTRY, VERSION_ENTRY, type BannerData } from "@turri-dev/core";
-import { CLI_ROOT } from "./cli-root.ts";
+import { coreVersion } from "@turri-dev/core/system";
+import { CLI_ROOT, coreLine, corePlace } from "./cli-root.ts";
 import { bannerWarnings } from "./turri-versions.ts";
 import { brandPink } from "./regenerate/plain-palette.ts";
 import { halfBlocks, JELLYFISH_FRAME_MS, JELLYFISH_REST, JELLYFISH_SEQUENCE, JELLYFISH_TEXT_FRAMES } from "./jellyfish.ts";
@@ -18,10 +19,17 @@ import { highlightPlainCodeBlocks } from "./plain-code-blocks.ts";
 let versions: ReturnType<typeof bannerWarnings> | undefined;
 /** Whether what npm said later was told: once, in the chat that heard it first. */
 let toldLater = false;
+/** The core this process runs, as the banner says it - asked once a process, as a clone's asks git. */
+let core: ReturnType<typeof coreLine> | undefined;
 
 export function registerBanner(pi: ExtensionAPI, welcomeVisible: () => boolean): void {
   versions ??= bannerWarnings();
   const { lines: newer, later } = versions;
+  try {
+    core ??= coreLine(coreVersion(), corePlace());
+  } catch {
+    /* not said: the core could not tell its version */
+  }
   pi.registerEntryRenderer(BANNER_ENTRY, (entry, _options, theme) => {
     const data = entry.data as BannerData | undefined;
     if (data === undefined) return undefined;
@@ -29,6 +37,8 @@ export function registerBanner(pi: ExtensionAPI, welcomeVisible: () => boolean):
     const lines = [
       `${brandPink(theme)("turri")}  ${theme.fg("muted", `v${data.version}`)}` +
         (data.commit !== undefined ? theme.fg("dim", `  from a clone, ${data.commit}${data.changed ? " with changes" : ""}`) : ""),
+      // The core under it: a checkout linked in says where it is, and warns when it runs its dist/ rather than its sources.
+      ...(core !== undefined ? [theme.fg(core.warn ? "warning" : "dim", core.text)] : []),
       // A newer turri out, or one installed and hidden behind this one: said first, under the version it is about.
       ...(data.versions ?? newer).map((line) => theme.fg("warning", line)),
       // A key renamed is information; one that does not parse stops everything that reads it; the rest are the person's to take out.
