@@ -12,7 +12,9 @@ import { clientInfo } from "./cli-root.ts";
 import { setProcessTurri } from "./extension.ts";
 import { takeOverSettings } from "./pi-settings.ts";
 import { adoptAsBound } from "./print-mode.ts";
+import { progressLogger } from "./capture-progress.ts";
 import { quietBrandThemeOverrides } from "./pi-themes.ts";
+import { takeCaptured } from "./reopen.ts";
 import { createTerminal } from "./terminal-view.ts";
 
 /**
@@ -88,10 +90,13 @@ if (interactive) {
     restore = true;
   }
   const terminal = createTerminal();
+  const captured = takeCaptured();
   turri = await createTurri({
     frontend: { ...terminal.frontend, sessions: driveTerminal(terminal, { restore }) },
     client: clientInfo("chat"),
     overrides,
+    // Opened again in the project a capture wrote (reopen.ts): its summary, drawn in the first chat.
+    ...(captured !== undefined ? { captured } : {}),
   });
   terminal.attach(turri);
 } else {
@@ -100,6 +105,11 @@ if (interactive) {
   const mode = args.find((arg) => arg.startsWith("--mode="))?.slice("--mode=".length) ?? (modeAt !== -1 ? args[modeAt + 1] : undefined) ?? "print";
   turri = await createTurri({ client: clientInfo(mode), overrides, persist: false });
   adoptAsBound(turri);
+  // `turri capture`, unattended: how far the capture has got, a line on stderr as it moves - stdout is the agent's answer.
+  if (mode === "print") {
+    const logProgress = progressLogger((line) => process.stderr.write(`${line}\n`));
+    turri.on("captureProgress", (event) => logProgress(event.progress));
+  }
 }
 setProcessTurri(turri);
 

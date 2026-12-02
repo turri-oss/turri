@@ -1,6 +1,6 @@
 import { getMarkdownTheme, UserMessageComponent, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Box, Text } from "@earendil-works/pi-tui";
-import { COMMAND_OUTCOME, SKILL_MESSAGE_ENTRY, SIDE_ENTRY, SKILL_RUN_ENTRY, JOB_ENTRY, HISTORY_ENTRY, JOBS_LIST_ENTRY, MILESTONE_ENTRY, INTERVIEW_ENTRY, type CommandOutcome, type Exchange, type JobAnnouncement } from "@turri-dev/core";
+import { Box, Markdown, Text } from "@earendil-works/pi-tui";
+import { CAPTURE_REPORT_MESSAGE, COMMAND_OUTCOME, SKILL_MESSAGE_ENTRY, SIDE_ENTRY, SKILL_RUN_ENTRY, JOB_ENTRY, HISTORY_ENTRY, JOBS_LIST_ENTRY, MILESTONE_ENTRY, INTERVIEW_ENTRY, type CommandOutcome, type Exchange, type JobAnnouncement } from "@turri-dev/core";
 import { PANEL_KEY } from "./terminal-marks.ts";
 
 /**
@@ -40,6 +40,14 @@ export function registerEntries(pi: ExtensionAPI): void {
   });
   // The sentinel's notices, their answers and its conclusions are the inbox's (terminal-notifications.ts): answered and
   // read there, and the chat says each conclusion in its own words. No renderer: pi draws none of them in the chat.
+
+  // The report of the capture that wrote this project, in the first chat opened here after it: Markdown, as the agent wrote it.
+  pi.registerMessageRenderer(CAPTURE_REPORT_MESSAGE, (message) => {
+    const text = typeof message.content === "string" ? message.content : message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
+    const box = new Box(1, 0);
+    box.addChild(new Markdown(text, 0, 0, getMarkdownTheme()));
+    return box;
+  });
 
   pi.registerEntryRenderer(SKILL_RUN_ENTRY, (entry, _options, theme) => {
     const data = entry.data as { text: string } | undefined;

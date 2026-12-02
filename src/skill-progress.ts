@@ -70,6 +70,7 @@ export function skillProgressLine(progress: SkillProgress, width: number, style:
 /** Where it is: the phase it is in, of how many - and the attempt, after a gate sent it back. */
 function whereItIs(progress: SkillProgress): string {
   if (progress.current < 0) return "starting";
+  if (progress.current >= progress.phases.length) return "done";
   return `phase ${progress.current + 1} of ${progress.phases.length}${progress.attempt > 1 ? `, attempt ${progress.attempt}` : ""}`;
 }
 

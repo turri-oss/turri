@@ -8,7 +8,9 @@ import { createChatUi, type ChatUi } from "./chat-ui.ts";
 import { registerEntries } from "./entry-renderers.ts";
 import { makePanel, registerNotifications, registerPanelKey, terminalAsk, type PanelSource, type SidePanelHost } from "./panel-view.ts";
 import { openPiSettings } from "./pi-settings.ts";
+import { canReopen, CAPTURE_OPEN_QUESTION, capturedEnv, reopenIn } from "./reopen.ts";
 import { skillProgress } from "./skill-progress.ts";
+import { captureProgress, registerCaptureProgressCalls } from "./capture-progress.ts";
 import { TerminalNotifications } from "./terminal-notifications.ts";
 
 /**
@@ -51,6 +53,8 @@ export interface Terminal extends TerminalChats, PanelSource {
   dismissWelcome(): void;
   /** The session's side panel, the same whichever chat is shown. */
   readonly panel: SidePanelHost;
+  /** How turri leaves - pi's screen shut down: set once the screen is up. */
+  leave: (() => void) | undefined;
 }
 
 const OUT_OF_REACH_WIDGET = "turri-out-of-reach";
@@ -119,6 +123,17 @@ export function createTerminal(): Terminal {
     ui.setWidget(OUT_OF_REACH_WIDGET, (_tui, theme) => ({ render: (width: number) => [truncateToWidth(theme.fg("warning", text), width, "…")], invalidate() {} }));
   };
 
+  /**
+   * A capture in `chat` wrote a project of its own and is done (`captureDone`): turri closes here and opens again there -
+   * `turri` started this chat, and the person says yes - where the capture's report is shown.
+   */
+  const openCaptured = async (chat: string, dir: string, summary: string) => {
+    const ui = drawOn(chat);
+    if (!canReopen() || terminal.leave === undefined || ui === undefined) return;
+    if ((await ui.select(CAPTURE_OPEN_QUESTION, ["Yes", "No"])) !== "Yes") return;
+    if (reopenIn(dir, { env: capturedEnv(summary) })) terminal.leave();
+  };
+
   const terminal: Terminal = {
     get turri() {
       return turri();
@@ -153,6 +168,14 @@ export function createTerminal(): Terminal {
             if (ui !== undefined) skillProgress(ui, event.progress);
             break;
           }
+          case "captureProgress": {
+            const ui = drawOn(event.chat);
+            if (ui !== undefined) captureProgress(ui, event.progress);
+            break;
+          }
+          case "captureDone":
+            void openCaptured(event.chat, event.plainDir, event.summary);
+            break;
           case "outOfReach":
             showOutOfReach(event.chat, event.outOfReach);
             break;
@@ -224,6 +247,7 @@ export function createTerminal(): Terminal {
     },
 
     panel: undefined as unknown as SidePanelHost,
+    leave: undefined,
 
     frontend: undefined as unknown as Omit<Frontend, "sessions">,
   };
@@ -236,7 +260,8 @@ export function createTerminal(): Terminal {
 
   (terminal as { frontend: Omit<Frontend, "sessions"> }).frontend = {
     surface: TERMINAL_SURFACE,
-    // In every chat, after turri's own: the entries drawn, the banner, the side panel's key, /notifications and /chat.
+    // In every chat, after turri's own: the entries drawn, the banner, the side panel's key, /notifications, /chat and
+    // capture_progress's calls, drawn as a line where they say something new.
     extensions: [
       (pi) => {
         registerEntries(pi);
@@ -244,6 +269,7 @@ export function createTerminal(): Terminal {
         registerPanelKey(pi, terminal.panel);
         registerNotifications(pi, terminal.panel);
         registerChats(pi, terminal);
+        registerCaptureProgressCalls(pi);
       },
     ],
     // A question of no chat's - a skill run's, a start over - is put in the chat shown.

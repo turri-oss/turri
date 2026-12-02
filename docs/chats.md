@@ -56,7 +56,7 @@ On macOS, `alt` is Option (⌥), and reaches turri only when the terminal sends 
 
 `turri --continue` (`-c`) opens every chat of the last session here again, in their order - the first of yours shown, the others beside it, the sentinel among them. A plain `turri` starts with one fresh chat and deletes nothing: the chats of the sessions before stay on disk, and `--continue` opens the most recent one's - the last session that recorded a chat.
 
-turri records which chats are open in `.turri/chats.json` - a run a session, each chat with its title and [pi](https://pi.dev)'s saved conversation - and keeps it from piling up:
+turri records which chats are open in `.turri/chats.json` - a run a session, each chat with its title and [pi](https://pi.dev)'s saved conversation - in a turri project only: a folder that is not one, such as a codebase turri was opened on to capture it, is left as it was, and `turri --continue` there reopens nothing. It keeps the record from piling up:
 
 - **a chat closed** is gone: out of the record, its conversation deleted - it cannot be resumed;
 - **a chat nothing was said in** is never recorded;
