@@ -31,11 +31,11 @@ npm run test:package -- ../turri-core
 | Where | What it owns |
 | --- | --- |
 | `bin/turri.mjs`, `src/cli.ts`, `src/*-cli.ts` | Node checks, argument parsing, command dispatch, printing and exit status. `regenerate`, `conform`, `launch` and `cultivate` open a session with no front end; `loop-cli.ts` prints a run from its events. |
-| `src/cli-root.ts`, `src/turri-versions.ts`, `src/reopen.ts` | This turri: its identity for the core (`client`), its version line, update and PATH checks, and the handoff between `turri` and the chat process after a capture. |
+| `src/cli-root.ts`, `src/turri-versions.ts` | This turri: its identity for the core (`client`), its version line, update and PATH checks. |
 | `src/pi-launch.ts`, `src/extension.ts` | Prepare terminal images, open the process's session before pi's `main` and build its extension into pi. The banner and themes come from this package; the genome comes from the core. |
 | `src/terminal-view.ts`, `src/banner.ts`, `src/entry-renderers.ts` | The terminal's `Frontend` - what it shows, how it asks, its surface - drawn from the session's events; the welcome screen and transcript rendering. |
 | `src/panel-view.ts`, `src/terminal-notifications.ts`, `src/regenerate/*-view.ts`, `src/regenerate/jobs-tree.ts` | The side panel: regen, pulses, the inbox of notifications and keyboard focus. |
-| `src/chat-*.ts`, `src/pi-settings.ts`, `src/skill-progress.ts`, `src/capture-view.ts` | The chats on pi's screen (`sessions: external`), their stand-in UI while hidden, tabs and keys, the settings menu and progress widgets. |
+| `src/chat-*.ts`, `src/pi-settings.ts`, `src/skill-progress.ts` | The chats on pi's screen (`sessions: external`), their stand-in UI while hidden, tabs and keys, the settings menu and progress widgets. |
 
 ## Publishing
 

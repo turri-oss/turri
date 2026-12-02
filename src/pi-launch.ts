@@ -13,7 +13,6 @@ import { setProcessTurri } from "./extension.ts";
 import { takeOverSettings } from "./pi-settings.ts";
 import { adoptAsBound } from "./print-mode.ts";
 import { quietBrandThemeOverrides } from "./pi-themes.ts";
-import { takeCaptured } from "./reopen.ts";
 import { createTerminal } from "./terminal-view.ts";
 
 /**
@@ -89,13 +88,10 @@ if (interactive) {
     restore = true;
   }
   const terminal = createTerminal();
-  const captured = takeCaptured();
   turri = await createTurri({
     frontend: { ...terminal.frontend, sessions: driveTerminal(terminal, { restore }) },
     client: clientInfo("chat"),
     overrides,
-    // Opened again in the project a capture wrote (reopen.ts): its report, told in the first chat.
-    ...(captured !== undefined ? { captured } : {}),
   });
   terminal.attach(turri);
 } else {

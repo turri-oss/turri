@@ -8,13 +8,11 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI_ROOT, extensionInstalledGlobally, themesInstalledGlobally, versionLine } from "./cli-root.ts";
 import { dropNoise } from "./quiet.ts";
 import { describeVersion } from "./turri-versions.ts";
-import { REOPEN_FILE_ENV, takeReopening } from "./reopen.ts";
 /**
  * Start pi with this project's extension and themes already wired in.
  *
@@ -53,36 +51,25 @@ function chat(args: string[]): never {
   // in as well: pi-launch.ts is told, and leaves it to that. turri doctor offers to remove the file.
   const inPi = extensionInstalledGlobally();
   const themes = themesInstalledGlobally() ? [] : ["--theme", join(CLI_ROOT, ".pi", "themes")];
-  // A chat that quits asking to open again elsewhere - after a capture, in the project it wrote - writes where in this
-  // file, and is started again there, as the first was (reopen.ts).
-  const reopenFile = join(tmpdir(), `turri-reopen-${process.pid}.json`);
-  let run: { cwd: string; args: string[]; env: Record<string, string> } = { cwd: process.cwd(), args, env: {} };
-  for (;;) {
-    // turri's own theme, unless this run names another. For this run only: pi's settings
-    // are left as they are, so a plain `pi` keeps its theme.
-    const useTheme = run.args.some((arg) => arg === "--use-theme" || arg.startsWith("--use-theme=")) ? [] : ["--use-theme", DEFAULT_THEME];
+  // turri's own theme, unless this run names another. For this run only: pi's settings
+  // are left as they are, so a plain `pi` keeps its theme.
+  const useTheme = args.some((arg) => arg === "--use-theme" || arg.startsWith("--use-theme=")) ? [] : ["--use-theme", DEFAULT_THEME];
 
-    // Fullscreen: pi owns the viewport, so the conversation stays where it is scrolled to while the
-    // jobs redraw - in the terminal's own scrollback, every redraw pulls it back to the bottom.
-    const tuiMode = run.args.some((arg) => arg === "--tui-mode" || arg.startsWith("--tui-mode=")) ? [] : ["--tui-mode", "fullscreen"];
+  // Fullscreen: pi owns the viewport, so the conversation stays where it is scrolled to while the
+  // jobs redraw - in the terminal's own scrollback, every redraw pulls it back to the bottom.
+  const tuiMode = args.some((arg) => arg === "--tui-mode" || arg.startsWith("--tui-mode=")) ? [] : ["--tui-mode", "fullscreen"];
 
-    // A condition passed directly to node (rather than through NODE_OPTIONS) must reach the chat too.
-    const conditions = import.meta.resolve("@turri-dev/core/project").endsWith(".ts") ? ["--conditions=turri-source"] : [];
-    // The models named - --harness-model, --coding-model - are the chat's to read (chat-models.ts): pi's arguments with them.
-    const result = spawnSync(process.execPath, [...conditions, launcher, ...themes, ...useTheme, ...tuiMode, ...run.args], {
-      stdio: "inherit",
-      cwd: run.cwd,
-      env: {
-        ...process.env,
-        ...run.env,
-        [REOPEN_FILE_ENV]: reopenFile,
-        ...(inPi ? { TURRI_EXTENSION_IN_PI: "1" } : {}),
-      },
-    });
-    const next = takeReopening(reopenFile);
-    if (next === undefined) process.exit(result.status ?? 1);
-    run = { cwd: next.dir, args: next.args, env: next.env };
-  }
+  // A condition passed directly to node (rather than through NODE_OPTIONS) must reach the chat too.
+  const conditions = import.meta.resolve("@turri-dev/core/project").endsWith(".ts") ? ["--conditions=turri-source"] : [];
+  // The models named - --harness-model, --coding-model - are the chat's to read (chat-models.ts): pi's arguments with them.
+  const result = spawnSync(process.execPath, [...conditions, launcher, ...themes, ...useTheme, ...tuiMode, ...args], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      ...(inPi ? { TURRI_EXTENSION_IN_PI: "1" } : {}),
+    },
+  });
+  process.exit(result.status ?? 1);
 }
 
 const COMMANDS: Record<string, { module: string; blurb: string; args?: string[] }> = {
@@ -93,7 +80,7 @@ const COMMANDS: Record<string, { module: string; blurb: string; args?: string[] 
   lineage: { module: "./lineage-cli.ts", blurb: "a module's lineage: what was regenerated into it, and when" },
   launch: { module: "./launch-cli.ts", blurb: "launch what is regenerated from dist/<module> on this machine" },
   cultivate: { module: "./cultivate-cli.ts", blurb: "run a gated skill" },
-  capture: { module: "./capture-cli.ts", blurb: "capture an existing codebase into ***plain, in <path>/plain - offline, with a report of what it decided" },
+  capture: { module: "./capture-cli.ts", blurb: "capture an existing codebase into ***plain, in <path>/plain - the chat's /capture, unattended" },
 };
 
 /** Getting the machine ready, and checking it is. */
@@ -177,6 +164,21 @@ if (command === undefined || command.startsWith("-")) chat(argv);
 if (command === "init-config") {
   const { main } = await import("./init-config-cli.ts");
   process.exit(await main(rest));
+}
+
+// The chat's /capture, unattended: pi's print mode, turri built in, asks nobody and ends as the capture does.
+if (command === "capture") {
+  const { CAPTURE_USAGE, captureArgs } = await import("./capture-cli.ts");
+  if (rest.includes("-h") || rest.includes("--help")) {
+    console.log(CAPTURE_USAGE);
+    process.exit(0);
+  }
+  const run = captureArgs(rest);
+  if ("problem" in run) {
+    console.error(`${run.problem}\n\n${CAPTURE_USAGE}`);
+    process.exit(1);
+  }
+  chat(run.args);
 }
 
 if (command === "doctor") {
