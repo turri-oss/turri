@@ -6,7 +6,7 @@ import { brand } from "./brand.ts";
 
 const USAGE = [
   "usage: turri init-config [--vendor anthropic|openai|google|amazon-bedrock|other] [--maker <maker>] [--region <geography>]",
-  "                         [--harness-model <spec> --coding-model <spec> [--judge-model <spec>]] [--force] [folder]",
+  "                         [--harness-model <spec> --coding-model <spec> [--judge-model <spec>]] [--force] [--global | folder]",
   "",
   "Write a quick start config.turri.yaml in the folder, the current one by default: the model you talk to and the one that",
   "writes the code, from the vendor you use. Asked when --vendor is not given and this is a terminal; otherwise other -",
@@ -19,6 +19,9 @@ const USAGE = [
   "A config.turri.yaml already there keeps everything but its two models; --force writes the whole of it again. A new",
   "one takes from a config.yaml beside it - another tool's, say - the keys turri reads too, its testing scripts say, and leaves",
   "config.yaml as it is.",
+  "",
+  "--global writes your global config instead, ~/.turri/config.turri.yaml: turri reads it under every project's",
+  "config.turri.yaml, and a project's own file overrides any key of it.",
 ].join("\n");
 
 /** Ask until the answer is one `read` takes. */
@@ -143,6 +146,11 @@ export async function main(args: string[]): Promise<number> {
   };
   const taken = new Set(Object.values(flags).flatMap((flag) => flag.at));
   const rest = args.filter((arg, index) => !arg.startsWith("-") && !taken.has(index));
+  const global = args.includes("--global");
+  if (global && rest[0] !== undefined) {
+    console.error(`--global writes ~/.turri/config.turri.yaml: name no folder with it.\n\n${USAGE}`);
+    return 1;
+  }
   const folder = rest[0] ?? process.cwd();
   if (!existsSync(folder)) {
     console.error(`${folder} does not exist.`);
@@ -214,6 +222,7 @@ export async function main(args: string[]): Promise<number> {
   const result = await initConfig(folder, {
     paint: brand,
     force,
+    ...(global ? { global } : {}),
     ...(chosen.vendor !== undefined ? { vendor: chosen.vendor } : {}),
     ...(chosen.bedrock !== undefined ? { bedrock: chosen.bedrock } : {}),
     ...(chosen.models !== undefined ? { models: chosen.models } : {}),

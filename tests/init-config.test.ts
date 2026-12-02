@@ -63,6 +63,24 @@ describe("turri init-config", () => {
   });
 });
 
+describe("turri init-config --global", () => {
+  it("writes the global config in ~/.turri, read under a project with none of its own, and refuses a folder beside it", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(await main(["--global", "--vendor", "anthropic"])).toBe(0);
+      const global = join(process.env.TURRI_HOME!, "config.turri.yaml");
+      expect(readFileSync(global, "utf8")).toContain("command-timeout: 120");
+      expect(existsSync(join(dir, "config.turri.yaml"))).toBe(false);
+      expect(projectModels(readProjectConfig(dir)).coding?.model).toBe("anthropic/claude-haiku-5-5");
+      expect(await main(["--global", dir, "--vendor", "anthropic"])).toBe(1);
+      rmSync(global);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
 describe("turri init-config with the two models given", () => {
   it("takes the two models from --harness-model and --coding-model without asking", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);

@@ -98,7 +98,7 @@ const COMMANDS: Record<string, { module: string; blurb: string; args?: string[] 
 
 /** Getting the machine ready, and checking it is. */
 const SETUP_COMMANDS: Record<string, string> = {
-  "init-config": "write a quick start config.turri.yaml here, from the vendor you use: a strong model to talk to, a smaller one to write the code",
+  "init-config": "write a quick start config.turri.yaml here - or, with --global, your ~/.turri one under every project's - from the vendor you use: a strong model to talk to, a smaller one to write the code",
   doctor: "check what turri needs - in a project, what it needs of this machine, and that its models answer",
 };
 
