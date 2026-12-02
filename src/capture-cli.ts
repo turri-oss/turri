@@ -1,79 +1,54 @@
-import { relative, resolve } from "node:path";
-import { CaptureError, DEFAULT_PARALLEL, runCapture } from "@turri-dev/core/project";
-import { c } from "./module-report.ts";
-
 /**
- * `turri capture [path] [--harness-model <m>] [--coding-model <m>] [--into <folder>] [--parallel <n>]`: capture the
- * codebase at `path` - the current folder by default - into ***plain in `<path>/plain`, offline: nothing is asked, and
- * what was decided is in the report. A capture stopped part-way is gone on with by running it again.
+ * `turri capture [path] [--into <folder>] [--harness-model <m>] [--coding-model <m>]`: the chat's `/capture`, run
+ * unattended - pi's print mode with turri built in (`turri -p "/capture ..."`), which asks nobody and waits for the
+ * chat's agent, so turri ends as the capture does (the core's docs/capture.md). cli.ts starts it; this reads its words.
  */
 
-const USAGE = [
-  "usage: turri capture [path] [--harness-model <m>] [--coding-model <m>] [--into <folder>] [--parallel <n>]",
+export const CAPTURE_USAGE = [
+  "usage: turri capture [path] [--into <folder>] [--harness-model <m>] [--coding-model <m>]",
   "",
-  "Capture the codebase at path (the current folder by default) into ***plain, in <path>/plain - nothing is asked:",
-  "what capture decided, left out or could not capture is in plain/.turri/capture/report.md. Run it again to go on",
-  "with a capture that was stopped.",
+  "Capture the codebase at path (the current folder by default) into ***plain, in <path>/plain: the chat's /capture,",
+  "run unattended - nobody is asked, and turri ends as the capture does. The chat's agent captures it from a map of",
+  "the code, with writers for its parts when it is large; its working files and report are in plain/.turri/capture/.",
+  "Run it again to go on with a capture that was stopped.",
   "",
-  "  --harness-model <m>  the project's harness model; Claude capture defaults to Haiku low / Sonnet low / Opus medium",
-  "  --coding-model <m>   the project's coding model; set models.capture-exploration, capture-analysis and capture to override capture's tiers",
   "  --into <folder>      where the ***plain goes, instead of <path>/plain",
-  `  --parallel <n>       how many agents work at once (default: ${DEFAULT_PARALLEL})`,
+  "  --harness-model <m>  the model the chat's agent and its writers write on, and the captured project's harness model",
+  "  --coding-model <m>   the captured project's coding model, the one its code is regenerated on",
 ].join("\n");
 
-function option(args: string[], name: string): string | undefined {
-  const at = args.findIndex((arg) => arg === name || arg.startsWith(`${name}=`));
-  if (at === -1) return undefined;
-  const arg = args[at]!;
-  return arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : args[at + 1];
-}
+/** The options that take a model, passed on to the chat as they are given. */
+const MODEL_OPTIONS = ["--harness-model", "--coding-model"];
 
-async function main(): Promise<number> {
-  const args = process.argv.slice(2);
-  if (args.includes("-h") || args.includes("--help")) {
-    console.log(USAGE);
-    return 0;
+/**
+ * `turri capture`'s words as the chat's: `-p "/capture [path] [--into <folder>]"` and the model options - or what is wrong
+ * with them. The chat's /capture splits its words on spaces, so a path holding one cannot be given.
+ */
+export function captureArgs(args: string[]): { args: string[] } | { problem: string } {
+  let path: string | undefined;
+  let into: string | undefined;
+  const models: string[] = [];
+  for (let at = 0; at < args.length; at += 1) {
+    const arg = args[at]!;
+    const eq = arg.startsWith("--") ? arg.indexOf("=") : -1;
+    const name = eq === -1 ? arg : arg.slice(0, eq);
+    if (name === "--into" || MODEL_OPTIONS.includes(name)) {
+      const value = eq === -1 ? args[at + 1] : arg.slice(eq + 1);
+      if (eq === -1) at += 1;
+      if (value === undefined || value === "") return { problem: `${name} takes a value.` };
+      if (name === "--into") into = value;
+      else models.push(name, value);
+    } else if (arg.startsWith("-")) {
+      return { problem: `unknown option: ${arg}` };
+    } else if (path === undefined) {
+      path = arg;
+    } else {
+      return { problem: `capture takes one path, and was given ${path} and ${arg}.` };
+    }
   }
-  // cli.ts hands --coding-model on as --model, as every command's agents take it.
-  const valued = ["--harness-model", "--model", "--into", "--parallel"];
-  const positional = args.filter((arg, at) => !arg.startsWith("-") && !valued.includes(args[at - 1] ?? ""));
-  const unknown = args.filter((arg, at) => arg.startsWith("-") && !valued.some((name) => arg === name || arg.startsWith(`${name}=`)) && !valued.includes(args[at - 1] ?? ""));
-  if (positional.length > 1 || unknown.length > 0) {
-    console.error(`${unknown.length > 0 ? `unknown option: ${unknown[0]}` : "capture takes one path"}\n\n${USAGE}`);
-    return 1;
+  for (const [what, value] of [["the path", path], ["--into", into]] as const) {
+    if (value !== undefined && /\s/.test(value)) return { problem: `${what} ${value} holds a space, which /capture cannot take: name it from a folder whose path has none.` };
   }
-  const parallelText = option(args, "--parallel");
-  const parallel = parallelText !== undefined ? Number.parseInt(parallelText, 10) : undefined;
-  if (parallel !== undefined && (!Number.isInteger(parallel) || parallel < 1)) {
-    console.error(`--parallel takes a whole number of at least 1, not ${parallelText}.`);
-    return 1;
-  }
-  const root = resolve(positional[0] ?? ".");
-  const into = option(args, "--into");
-  const harnessModel = option(args, "--harness-model");
-  const codingModel = option(args, "--model");
-  const started = Date.now();
-  console.log(c.bold(`capturing ${root}`));
-  try {
-    const result = await runCapture({
-      root,
-      // The captured project starts as the config in use here: the one turri reads where the command is run.
-      configFrom: process.cwd(),
-      ...(into !== undefined ? { plainDir: resolve(into) } : {}),
-      ...(harnessModel !== undefined ? { model: harnessModel, harnessModel } : {}),
-      ...(codingModel !== undefined ? { codingModel } : {}),
-      ...(parallel !== undefined ? { parallel } : {}),
-      progress: (line) => console.log(c.dim(`  ${line}`)),
-    });
-    const minutes = Math.round((Date.now() - started) / 60_000);
-    console.log(`\n${c.success(c.bold(result.summary))} ${c.dim(`(${minutes} min)`)}`);
-    console.log(c.dim(`the report: ${relative(process.cwd(), result.reportFile) || result.reportFile}`));
-    return 0;
-  } catch (error) {
-    console.error(`\n${c.error(c.bold("not captured"))} ${error instanceof Error ? error.message : String(error)}`);
-    if (!(error instanceof CaptureError) && error instanceof Error && error.stack !== undefined) console.error(c.dim(error.stack));
-    return 1;
-  }
+  const command = ["/capture", ...(path !== undefined ? [path] : []), ...(into !== undefined ? ["--into", into] : [])].join(" ");
+  return { args: ["-p", command, ...models] };
 }
-
-process.exit(await main());

@@ -2,14 +2,12 @@ import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import { didNotPass, type ChatInfo, type Frontend, type Job, type MarkedPage, type ModelOutOfReach, type NoticeAnswer, type Turri, type WorkStatus } from "@turri-dev/core";
 import { registerBanner } from "./banner.ts";
-import { captureProgress, type CaptureProgressView } from "./capture-view.ts";
 import { registerChats } from "./chat-commands.ts";
 import type { TerminalChats } from "./chat-tabs.ts";
 import { createChatUi, type ChatUi } from "./chat-ui.ts";
 import { registerEntries } from "./entry-renderers.ts";
 import { makePanel, registerNotifications, registerPanelKey, terminalAsk, type PanelSource, type SidePanelHost } from "./panel-view.ts";
 import { openPiSettings } from "./pi-settings.ts";
-import { canReopen, captureOpenQuestion, capturedEnv, reopenIn } from "./reopen.ts";
 import { skillProgress } from "./skill-progress.ts";
 import { TerminalNotifications } from "./terminal-notifications.ts";
 
@@ -53,8 +51,6 @@ export interface Terminal extends TerminalChats, PanelSource {
   dismissWelcome(): void;
   /** The session's side panel, the same whichever chat is shown. */
   readonly panel: SidePanelHost;
-  /** How turri leaves - pi's screen shut down: set once the screen is up. */
-  leave: (() => void) | undefined;
 }
 
 const OUT_OF_REACH_WIDGET = "turri-out-of-reach";
@@ -98,7 +94,6 @@ export function createTerminal(): Terminal {
   // The session's work and spec map, as last read - read again once an event says they changed.
   let work: { status: WorkStatus; all: Job[] } | undefined;
   let pages: MarkedPage[] | undefined;
-  const captures = new Map<string, CaptureProgressView>();
 
   const focused = (): string | undefined => session?.chats.focused();
   const uiOf = (chat: string): ChatUi => {
@@ -139,7 +134,6 @@ export function createTerminal(): Terminal {
               if (event.chats.some((chat) => chat.id === id)) continue;
               ui.close();
               uis.delete(id);
-              captures.delete(id);
             }
             changed();
             break;
@@ -159,22 +153,6 @@ export function createTerminal(): Terminal {
             if (ui !== undefined) skillProgress(ui, event.progress);
             break;
           }
-          case "captureProgress": {
-            const key = event.chat ?? "";
-            let view = captures.get(key);
-            if (view === undefined) {
-              const ui = drawOn(event.chat);
-              if (ui === undefined) break;
-              view = captureProgress(ui);
-              captures.set(key, view);
-            }
-            view.update(event.status);
-            break;
-          }
-          case "captureEnded":
-            captures.get(event.chat ?? "")?.close();
-            captures.delete(event.chat ?? "");
-            break;
           case "outOfReach":
             showOutOfReach(event.chat, event.outOfReach);
             break;
@@ -246,7 +224,6 @@ export function createTerminal(): Terminal {
     },
 
     panel: undefined as unknown as SidePanelHost,
-    leave: undefined,
 
     frontend: undefined as unknown as Omit<Frontend, "sessions">,
   };
@@ -280,17 +257,6 @@ export function createTerminal(): Terminal {
       if (ui === undefined) return false;
       if (target.kind === "pulse") terminal.panel.openOn(ui, target.id);
       else terminal.panel.open(ui, target.kind === "map" ? "map" : "pulses");
-      return true;
-    },
-    // A capture wrote a project of its own: turri closes here and opens again there - `turri` started this chat, and the
-    // person agrees - where the capture's report is told.
-    async openProject(dir, { summary }) {
-      const ui = drawOn(undefined);
-      if (!canReopen() || terminal.leave === undefined || ui === undefined) return false;
-      const question = captureOpenQuestion(process.cwd(), dir, summary);
-      if (!(await ui.confirm(question.title, question.message))) return false;
-      if (!reopenIn(dir, { env: capturedEnv(summary) })) return false;
-      terminal.leave();
       return true;
     },
     openPiSettings,

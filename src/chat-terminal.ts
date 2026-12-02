@@ -206,7 +206,6 @@ export function driveTerminal(terminal: Terminal, options: { restore?: boolean }
     await rebind.apply(this, args);
     screen = this;
     runtime = this.runtimeHost;
-    terminal.leave = () => void this.shutdown();
     bound();
   };
 
