@@ -63,6 +63,52 @@ describe("turri init-config", () => {
   });
 });
 
+describe("turri init-config --existing-codebase", () => {
+  it("writes the project in plain/ in the codebase, building into the codebase - and starts nothing with no terminal to ask", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      mkdirSync(join(dir, "app"));
+      writeFileSync(join(dir, "app", "main.py"), "print('hello')\n");
+      expect(await main(["--existing-codebase", join(dir, "app"), "--vendor", "anthropic"])).toBe(0);
+      const project = join(dir, "app", "plain");
+      expect(readProjectConfig(project).buildInto).toBe("..");
+      expect(projectModels(readProjectConfig(project)).coding?.model).toBe("anthropic/claude-haiku-5-5");
+      expect(readFileSync(join(dir, "app", "main.py"), "utf8")).toBe("print('hello')\n");
+      expect(existsSync(join(dir, "app", "config.turri.yaml"))).toBe(false);
+      expect(await main(["--existing-codebase", "--global", "--vendor", "anthropic"])).toBe(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("turri init-config with a global config", () => {
+  it("takes the models from it without asking, naming none in the project, unless a vendor is given", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const home = process.env.TURRI_HOME;
+    process.env.TURRI_HOME = join(dir, "home");
+    try {
+      mkdirSync(join(dir, "home"));
+      writeFileSync(join(dir, "home", "config.turri.yaml"), "harness-model: amazon-bedrock/global.anthropic.claude-opus-5-5:medium\ncoding-model: amazon-bedrock/global.anthropic.claude-haiku-5-5:low\n");
+      mkdirSync(join(dir, "app"));
+      expect(await main(["--existing-codebase", join(dir, "app")])).toBe(0);
+      const project = join(dir, "app", "plain");
+      expect(readFileSync(join(project, "config.turri.yaml"), "utf8")).not.toMatch(/^coding-model:/m);
+      expect(projectModels(readProjectConfig(project)).coding?.model).toBe("amazon-bedrock/global.anthropic.claude-haiku-5-5");
+      // A vendor said: its models, written in the project.
+      mkdirSync(join(dir, "other"));
+      expect(await main([join(dir, "other"), "--vendor", "openai"])).toBe(0);
+      expect(projectModels(readProjectConfig(join(dir, "other"))).coding?.model).toBe("openai/gpt-6-luna");
+    } finally {
+      if (home === undefined) delete process.env.TURRI_HOME;
+      else process.env.TURRI_HOME = home;
+      vi.restoreAllMocks();
+    }
+  });
+});
+
 describe("turri init-config --global", () => {
   it("writes the global config in ~/.turri, read under a project with none of its own, and refuses a folder beside it", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
