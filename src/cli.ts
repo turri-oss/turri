@@ -93,7 +93,7 @@ const COMMANDS: Record<string, { module: string; blurb: string; args?: string[] 
   lineage: { module: "./lineage-cli.ts", blurb: "a module's lineage: what was regenerated into it, and when" },
   launch: { module: "./launch-cli.ts", blurb: "launch what is regenerated from dist/<module> on this machine" },
   cultivate: { module: "./cultivate-cli.ts", blurb: "run a gated skill" },
-  capture: { module: "./capture-cli.ts", blurb: "capture an existing codebase into ***plain, in <path>/plain - the chat's /capture, unattended" },
+  capture: { module: "./capture-cli.ts", blurb: "capture an existing codebase, whole or a piece of it, into ***plain, in <path>/plain - the chat's /capture, unattended" },
 };
 
 /** Getting the machine ready, and checking it is. */
