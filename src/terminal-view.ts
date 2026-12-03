@@ -8,7 +8,7 @@ import { createChatUi, type ChatUi } from "./chat-ui.ts";
 import { registerEntries } from "./entry-renderers.ts";
 import { makePanel, registerNotifications, registerPanelKey, terminalAsk, type PanelSource, type SidePanelHost } from "./panel-view.ts";
 import { openPiSettings } from "./pi-settings.ts";
-import { canReopen, CAPTURE_OPEN_QUESTION, capturedEnv, reopenIn } from "./reopen.ts";
+import { canReopen, CAPTURE_OPEN_QUESTION, capturedEnv, PIECE_OPEN_QUESTION, reopenIn, sameFolder } from "./reopen.ts";
 import { skillProgress } from "./skill-progress.ts";
 import { captureProgress, registerCaptureProgressCalls } from "./capture-progress.ts";
 import { TerminalNotifications } from "./terminal-notifications.ts";
@@ -125,12 +125,16 @@ export function createTerminal(): Terminal {
 
   /**
    * A capture in `chat` wrote a project of its own and is done (`captureDone`): turri closes here and opens again there -
-   * `turri` started this chat, and the person says yes - where the capture's report is shown.
+   * `turri` started this chat, and the person says yes - where the capture's report is shown. After a piece the person
+   * named (`what`) too: they may open the project to look at what is captured so far, and the capture goes on from there -
+   * `/capture` in the project a capture wrote captures more of its codebase into it - so they need not switch back. Not
+   * when this chat is already in that project, a piece captured from there.
    */
-  const openCaptured = async (chat: string, dir: string, summary: string) => {
+  const openCaptured = async (chat: string, dir: string, summary: string, what: string | undefined) => {
+    if (sameFolder(dir, turri().cwd)) return;
     const ui = drawOn(chat);
     if (!canReopen() || terminal.leave === undefined || ui === undefined) return;
-    if ((await ui.select(CAPTURE_OPEN_QUESTION, ["Yes", "No"])) !== "Yes") return;
+    if ((await ui.select(what !== undefined ? PIECE_OPEN_QUESTION : CAPTURE_OPEN_QUESTION, ["Yes", "No"])) !== "Yes") return;
     if (reopenIn(dir, { env: capturedEnv(summary) })) terminal.leave();
   };
 
@@ -174,7 +178,7 @@ export function createTerminal(): Terminal {
             break;
           }
           case "captureDone":
-            void openCaptured(event.chat, event.plainDir, event.summary);
+            void openCaptured(event.chat, event.plainDir, event.summary, event.what);
             break;
           case "outOfReach":
             showOutOfReach(event.chat, event.outOfReach);
