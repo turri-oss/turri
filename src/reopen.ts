@@ -1,4 +1,5 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 /**
  * turri opened again in another folder, in the same terminal, once its chat has quit: a chat works on the project of
@@ -78,3 +79,18 @@ export function takeCaptured(env: NodeJS.ProcessEnv = process.env): { summary: s
 
 /** What the person is asked once a capture in the chat is done - yes or no: the chat's agent has said where it is, and how to open it later. */
 export const CAPTURE_OPEN_QUESTION = "Open turri in the newly captured ***plain project?";
+
+/** What the person is asked once a piece of a capture is done - yes or no: the next piece, or the rest, is captured from there too. */
+export const PIECE_OPEN_QUESTION = "Open turri in the ***plain project captured so far? The capture goes on from there.";
+
+/** Whether two paths are the same folder - links followed where they exist, so `/tmp` is `/private/tmp` on macOS. */
+export function sameFolder(a: string, b: string): boolean {
+  const real = (path: string) => {
+    try {
+      return realpathSync.native(path);
+    } catch {
+      return resolve(path);
+    }
+  };
+  return real(a) === real(b);
+}
