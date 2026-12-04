@@ -15,6 +15,7 @@ import { adoptAsBound } from "./print-mode.ts";
 import { progressLogger } from "./capture-progress.ts";
 import { quietBrandThemeOverrides } from "./pi-themes.ts";
 import { takeCaptured } from "./reopen.ts";
+import { openChatFolder } from "./opening.ts";
 import { createTerminal } from "./terminal-view.ts";
 
 /**
@@ -70,6 +71,11 @@ setupCli();
 // records them for `turri --continue`, which opens them all again: the first as pi's own session, the rest beside it.
 const interactive =
   process.stdin.isTTY === true && !args.some((arg) => ["-p", "--print", "--mode", "--help", "-h", "--version", "-v", "--list-models"].includes(arg) || arg.startsWith("--mode="));
+
+// The folder's project, before anything reads the folder: its plain/, the project whose codebase this is, or one set up
+// in a codebase's plain/ (opening.ts). The terminal says where under the banner; a run with no screen, on stderr.
+const opened = await openChatFolder(args);
+if (opened !== undefined && !interactive) process.stderr.write(`${opened}\n`);
 
 // turri's session - one a process - opened before pi's main, on this folder's project. The terminal is its front end: its
 // chats made on pi's screen, its questions asked in turri's dialog, regen and the inbox drawn from its events. Print, json

@@ -64,19 +64,16 @@ describe("turri init-config", () => {
 });
 
 describe("turri init-config --existing-codebase", () => {
-  it("writes the project in plain/ in the codebase, building into the codebase - and starts nothing with no terminal to ask", async () => {
+  it("is refused, writing nothing: turri sets a codebase's project up itself, started there", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       mkdirSync(join(dir, "app"));
       writeFileSync(join(dir, "app", "main.py"), "print('hello')\n");
-      expect(await main(["--existing-codebase", join(dir, "app"), "--vendor", "anthropic"])).toBe(0);
-      const project = join(dir, "app", "plain");
-      expect(readProjectConfig(project).buildInto).toBe("..");
-      expect(projectModels(readProjectConfig(project)).coding?.model).toBe("anthropic/claude-haiku-5-5");
-      expect(readFileSync(join(dir, "app", "main.py"), "utf8")).toBe("print('hello')\n");
+      expect(await main(["--existing-codebase", join(dir, "app"), "--vendor", "anthropic"])).toBe(1);
+      expect(String(error.mock.calls[0]?.[0])).toContain("run turri in the codebase");
+      expect(existsSync(join(dir, "app", "plain"))).toBe(false);
       expect(existsSync(join(dir, "app", "config.turri.yaml"))).toBe(false);
-      expect(await main(["--existing-codebase", "--global", "--vendor", "anthropic"])).toBe(1);
     } finally {
       vi.restoreAllMocks();
     }
@@ -93,8 +90,8 @@ describe("turri init-config with a global config", () => {
       mkdirSync(join(dir, "home"));
       writeFileSync(join(dir, "home", "config.turri.yaml"), "harness-model: amazon-bedrock/global.anthropic.claude-opus-5-5:medium\ncoding-model: amazon-bedrock/global.anthropic.claude-haiku-5-5:low\n");
       mkdirSync(join(dir, "app"));
-      expect(await main(["--existing-codebase", join(dir, "app")])).toBe(0);
-      const project = join(dir, "app", "plain");
+      expect(await main([join(dir, "app")])).toBe(0);
+      const project = join(dir, "app");
       expect(readFileSync(join(project, "config.turri.yaml"), "utf8")).not.toMatch(/^coding-model:/m);
       expect(projectModels(readProjectConfig(project)).coding?.model).toBe("amazon-bedrock/global.anthropic.claude-haiku-5-5");
       // A vendor said: its models, written in the project.

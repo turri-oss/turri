@@ -1,6 +1,4 @@
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { BEDROCK_DEFAULT, BEDROCK_IN_REGION, VENDORS, bedrockDefaultModels, bedrockMakers, bedrockModels, bedrockModelsIn, bedrockPlaceOf, hasBedrockPreset, makerLabel, piModelCatalogue, type BedrockMaker, type ModelCatalogue, type BedrockChoice, type Vendor, bedrockMakerOf, bedrockRegionOf, priced, vendorOf } from "@turri-dev/core/models";
 import { globalModels, initConfig, type ModelPair } from "@turri-dev/core/project";
@@ -9,7 +7,6 @@ import { brand } from "./brand.ts";
 const USAGE = [
   "usage: turri init-config [--vendor anthropic|openai|google|amazon-bedrock|other] [--maker <maker>] [--region <geography>]",
   "                         [--harness-model <spec> --coding-model <spec> [--judge-model <spec>]] [--force] [--global | folder]",
-  "       turri init-config --existing-codebase [options] [codebase]",
   "",
   "Write a quick start config.turri.yaml in the folder, the current one by default: the model you talk to and the one that",
   "writes the code, from the vendor you use. Asked when --vendor is not given and this is a terminal; otherwise other -",
@@ -26,11 +23,8 @@ const USAGE = [
   "config.yaml as it is.",
   "",
   "--global writes your global config instead, ~/.turri/config.turri.yaml: turri reads it under every project's",
-  "config.turri.yaml, and a project's own file overrides any key of it.",
-  "",
-  "--existing-codebase sets turri up to work on a codebase you have - the folder named, the current one by default: the",
-  "project goes in plain/ inside it, its config.turri.yaml saying build-into: .., so every module is built in the codebase",
-  "itself, on the code there. Then it asks whether to start turri in plain/.",
+  "config.turri.yaml, and a project's own file overrides any key of it. With it, start turri anywhere: in a codebase",
+  "of yours with no project, turri sets one up in plain/ inside it, building into the codebase, on your models.",
 ].join("\n");
 
 /** Ask until the answer is one `read` takes. */
@@ -156,9 +150,8 @@ export async function main(args: string[]): Promise<number> {
   const taken = new Set(Object.values(flags).flatMap((flag) => flag.at));
   const rest = args.filter((arg, index) => !arg.startsWith("-") && !taken.has(index));
   const global = args.includes("--global");
-  const existingCodebase = args.includes("--existing-codebase");
-  if (global && existingCodebase) {
-    console.error(`--existing-codebase writes a project's config, --global yours: give one.\n\n${USAGE}`);
+  if (args.includes("--existing-codebase")) {
+    console.error("--existing-codebase is gone: run turri in the codebase - it sets the project up in plain/ itself, building into the codebase, and runs there.");
     return 1;
   }
   if (global && rest[0] !== undefined) {
@@ -170,8 +163,7 @@ export async function main(args: string[]): Promise<number> {
     console.error(`${given} does not exist.`);
     return 1;
   }
-  // An existing codebase: the project is plain/ in it, built into the codebase around it.
-  const folder = existingCodebase ? join(resolve(given), PROJECT_FOLDER) : given;
+  const folder = given;
   let vendor: Vendor | undefined;
   if (flags.vendor.value !== undefined) {
     vendor = vendorOf(flags.vendor.value);
@@ -246,40 +238,9 @@ export async function main(args: string[]): Promise<number> {
     ...(chosen.bedrock !== undefined ? { bedrock: chosen.bedrock } : {}),
     ...(chosen.models !== undefined ? { models: chosen.models } : {}),
     ...(read !== undefined ? { catalogue: read } : {}),
-    ...(existingCodebase ? { buildInto: ".." } : {}),
     ...(fromGlobal !== undefined ? { modelsFromGlobal: true } : {}),
   });
   (result.written ? console.log : console.error)(result.message);
   if (!result.written) return 1;
-  if (existingCodebase && process.stdin.isTTY && process.stdout.isTTY && (await askToStart(folder))) return startTurriIn(folder);
   return 0;
-}
-
-/** The project's folder in an existing codebase. */
-const PROJECT_FOLDER = "plain";
-
-/** Ask whether to start turri in the project's folder now: Enter is yes. */
-async function askToStart(folder: string): Promise<boolean> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const answer = (await rl.question(`${brand.bold(brand.accent(`Start turri in ${relative(process.cwd(), folder) || "."} now?`))} ${brand.muted("[Y/n]")} `)).trim().toLowerCase();
-    return answer === "" || answer === "y" || answer === "yes";
-  } catch {
-    // Ctrl+C or Ctrl+D: not now.
-    return false;
-  } finally {
-    rl.close();
-  }
-}
-
-/** turri's chat in `folder`, as `turri` there starts it - the same Node, its options, this CLI - until it ends. */
-function startTurriIn(folder: string): Promise<number> {
-  const child = spawn(process.execPath, [...process.execArgv, process.argv[1]!], { cwd: folder, stdio: "inherit", env: process.env });
-  return new Promise((done) => {
-    child.on("exit", (code, signal) => done(code ?? (signal !== null ? 1 : 0)));
-    child.on("error", (error) => {
-      console.error(`turri could not start in ${folder}: ${error.message}`);
-      done(1);
-    });
-  });
 }

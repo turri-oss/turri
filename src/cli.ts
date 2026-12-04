@@ -15,6 +15,7 @@ import { CLI_ROOT, extensionInstalledGlobally, themesInstalledGlobally, versionL
 import { dropNoise } from "./quiet.ts";
 import { describeVersion } from "./turri-versions.ts";
 import { REOPEN_FILE_ENV, takeReopening } from "./reopen.ts";
+import { OPENED_ENV } from "./opening.ts";
 /**
  * Start pi with this project's extension and themes already wired in.
  *
@@ -41,7 +42,11 @@ function piInstalled(): boolean {
 /** The theme `turri` starts in. */
 const DEFAULT_THEME = "turri-dark";
 
-function chat(args: string[]): never {
+/**
+ * The chat, in the project of the folder turri is started in - the launcher finds it, or sets it up (opening.ts) - unless
+ * `cwd` names the folder it opens in already.
+ */
+function chat(args: string[], options: { cwd?: string } = {}): never {
   if (!piInstalled()) {
     console.error(`pi is not installed beside turri (${CLI_ROOT}). Run npm install there, or install turri again.`);
     process.exit(1);
@@ -56,7 +61,7 @@ function chat(args: string[]): never {
   // A chat that quits asking to open again elsewhere - after a capture, in the project it wrote - writes where in this
   // file, and is started again there, as the first was (reopen.ts).
   const reopenFile = join(tmpdir(), `turri-reopen-${process.pid}.json`);
-  let run: { cwd: string; args: string[]; env: Record<string, string> } = { cwd: process.cwd(), args, env: {} };
+  let run: { cwd: string; args: string[]; env: Record<string, string> } = { cwd: options.cwd ?? process.cwd(), args, env: options.cwd !== undefined ? { [OPENED_ENV]: "1" } : {} };
   for (;;) {
     // turri's own theme, unless this run names another. For this run only: pi's settings
     // are left as they are, so a plain `pi` keeps its theme.
@@ -93,7 +98,7 @@ const COMMANDS: Record<string, { module: string; blurb: string; args?: string[] 
   lineage: { module: "./lineage-cli.ts", blurb: "a module's lineage: what was regenerated into it, and when" },
   launch: { module: "./launch-cli.ts", blurb: "launch what is regenerated from dist/<module> on this machine" },
   cultivate: { module: "./cultivate-cli.ts", blurb: "run a gated skill" },
-  capture: { module: "./capture-cli.ts", blurb: "capture an existing codebase, whole or a piece of it, into ***plain, in <path>/plain - the chat's /capture, unattended" },
+  capture: { module: "./capture-cli.ts", blurb: "capture an existing codebase, whole or a piece of it, into ***plain, in its project in <path>/plain - the chat's /capture, unattended" },
 };
 
 /** Getting the machine ready, and checking it is. */
@@ -122,7 +127,7 @@ function updatesPi(args: string[]): boolean {
 }
 
 const USAGE = [
-  "usage: turri [options]          open the conversation here: pi, with turri's tools and themes loaded",
+  "usage: turri [options]          open the conversation in this folder's project - set up in plain/ in a codebase with none: pi, with turri's tools and themes loaded",
   "       turri <command> [args]",
   "       turri --version          turri's version, and pi's",
   "",
@@ -191,7 +196,19 @@ if (command === "capture") {
     console.error(`${run.problem}\n\n${CAPTURE_USAGE}`);
     process.exit(1);
   }
-  chat(run.args);
+  // A codebase is captured into its own project, as `turri` there opens it - in its plain/, set up building into it when
+  // it has none - and the chat runs there. Another folder named with --into, or a codebase whose project is of another
+  // kind, is captured from here.
+  if (run.inProject !== undefined) {
+    const { openProject } = await import("@turri-dev/core/project");
+    const opened = await openProject(run.codebase);
+    const there = (opened.found === "set-up" || opened.found === "plain-folder") && opened.codebase === run.codebase ? run.inProject(opened.dir) : undefined;
+    if (there !== undefined) {
+      if (opened.note !== undefined) console.error(opened.note);
+      chat(there, { cwd: opened.dir });
+    }
+  }
+  chat(run.args, { cwd: process.cwd() });
 }
 
 if (command === "doctor") {

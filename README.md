@@ -39,7 +39,7 @@ turri init-config
 
 Choose your model provider, then sign in with `/login` once **turri** has started.
 
-`turri init-config --global` writes the same into `~/.turri/config.turri.yaml` instead: **turri** reads it under every project's `config.turri.yaml`, and a project's own file overrides any key of it.
+`turri init-config --global` writes the same into `~/.turri/config.turri.yaml` instead: **turri** reads it under every project's `config.turri.yaml`, and a project's own file overrides any key of it. With it written once, start `turri` anywhere - in a codebase of yours it sets the project up in `plain/` inside it, building on the code there, and runs there ([where turri opens](docs/using.md#where-turri-opens)).
 
 ### Build your first app
 

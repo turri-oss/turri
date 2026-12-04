@@ -19,11 +19,25 @@ const command = (args: string[]) => {
 
 describe("turri capture", () => {
   it("is the chat's /capture in print mode, the models passed on as the chat takes them", () => {
-    expect(captureArgs([], cwd)).toEqual({ args: ["-p", "/capture"] });
-    expect(captureArgs(["../app", "--into", "out", "--harness-model", "p/big:high", "--coding-model=p/small"], cwd)).toEqual({
+    expect(captureArgs([], cwd)).toMatchObject({ args: ["-p", "/capture"], codebase: cwd });
+    expect(captureArgs(["../app", "--into", "out", "--harness-model", "p/big:high", "--coding-model=p/small"], cwd)).toMatchObject({
       args: ["-p", "/capture ../app --into out", "--harness-model", "p/big:high", "--coding-model", "p/small"],
+      codebase: join(cwd, "..", "app"),
     });
-    expect(captureArgs(["--into=out"], cwd)).toEqual({ args: ["-p", "/capture --into out"] });
+    expect(captureArgs(["--into=out"], cwd)).toMatchObject({ args: ["-p", "/capture --into out"] });
+  });
+
+  it("says the words for a chat in the codebase's own project - no path, the guide from there - and none with --into", () => {
+    const inProject = (args: string[]) => {
+      const run = captureArgs(args, cwd);
+      return "inProject" in run ? run.inProject?.(join(cwd, "my-app", "plain")) : undefined;
+    };
+    expect(inProject(["my-app", "--harness-model", "p/big"])).toEqual(["-p", "/capture", "--harness-model", "p/big"]);
+    expect(inProject(["./my-app", "the", "billing", "functionality", "--guide", "g.md"])).toEqual(["-p", `/capture the billing functionality --guide ${join("..", "..", "g.md")}`]);
+    // Words whose first reads as a path: the codebase said first, from the project.
+    expect(inProject(["./my-app", "src/billing", "and", "invoices"])).toEqual(["-p", "/capture .. src/billing and invoices"]);
+    expect(inProject(["my-app", "--into", "out"])).toBeUndefined();
+    expect(captureArgs(["my-app"], cwd)).toMatchObject({ codebase: join(cwd, "my-app") });
   });
 
   it("passes a folder named bare written as a path, so the chat's /capture takes it for the codebase and not for words", () => {

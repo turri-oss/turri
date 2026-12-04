@@ -6,6 +6,7 @@ import { BANNER_ENTRY, VERSION_ENTRY, type BannerData } from "@turri-dev/core";
 import { coreVersion } from "@turri-dev/core/system";
 import { CLI_ROOT, coreLine, corePlace } from "./cli-root.ts";
 import { bannerWarnings } from "./turri-versions.ts";
+import { openedNote } from "./opening.ts";
 import { brandPink } from "./regenerate/plain-palette.ts";
 import { halfBlocks, JELLYFISH_FRAME_MS, JELLYFISH_REST, JELLYFISH_SEQUENCE, JELLYFISH_TEXT_FRAMES } from "./jellyfish.ts";
 import { overPictureRow, PICTURE_AT } from "./picture-row.ts";
@@ -43,6 +44,8 @@ export function registerBanner(pi: ExtensionAPI, welcomeVisible: () => boolean):
       ...(data.versions ?? newer).map((line) => theme.fg("warning", line)),
       // A key renamed is information; one that does not parse stops everything that reads it; the rest are the person's to take out.
       ...(data.config ?? []).map((line) => theme.fg(line.kind === "renamed" ? "muted" : line.kind === "broken" ? "error" : "warning", line.text)),
+      // Where turri opened, when it moved from the folder it was started in, or set a codebase's project up (opening.ts).
+      ...(openedNote() !== undefined ? [theme.fg("muted", openedNote()!)] : []),
       `${theme.fg("text", "the first coding agent with the power of ")}${brandPink(theme)("regenerative software")}`,
       // Where the settings are changed, without leaving the chat.
       theme.fg("muted", "configure with /settings"),

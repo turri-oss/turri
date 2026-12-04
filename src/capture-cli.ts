@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { relative, resolve, sep } from "node:path";
 
 /**
  * `turri capture [path] [what to capture...] [--guide <file>] [--into <folder>] [--harness-model <m>] [--coding-model <m>]`:
@@ -11,12 +11,13 @@ import { resolve, sep } from "node:path";
 export const CAPTURE_USAGE = [
   "usage: turri capture [path] [what to capture...] [--guide <file>] [--into <folder>] [--harness-model <m>] [--coding-model <m>]",
   "",
-  "Capture the codebase at path (the current folder by default) into ***plain, in <path>/plain: the chat's /capture,",
+  "Capture the codebase at path (the current folder by default) into ***plain, in its project in <path>/plain - set up",
+  "there building into the codebase (build-into: ..) when it has none, as turri there would: the chat's /capture,",
   "run unattended - nobody is asked, and turri ends as the capture does. With words, the piece of the codebase they",
   "name - a functionality, in your words - built on the pieces captured before it; with none, the whole codebase, or",
   "the rest of it after pieces. The chat's agent captures it from a map of the code, with writers for its parts when it",
-  "is large; its working files and report are in plain/.turri/capture/. Run it again to go on with a capture that was",
-  "stopped.",
+  "is large; its working files and report are in .turri/capture/ at the codebase's root. Run it again to go on with a",
+  "capture that was stopped.",
   "",
   "The first argument is the codebase when it is written as a path - ., .., ./app, ../app, /work/app - or when it is the",
   "only one and names a folder; everything else is what to capture. Given with words, the codebase is written as a path.",
@@ -62,7 +63,7 @@ function isFolder(path: string): boolean {
  * path, so a folder named bare is passed as `./my-app`. The chat's /capture splits its words on spaces, so a path, guide
  * or folder holding one cannot be given.
  */
-export function captureArgs(args: string[], cwd: string = process.cwd()): { args: string[] } | { problem: string } {
+export function captureArgs(args: string[], cwd: string = process.cwd()): CaptureRun | { problem: string } {
   const positional: string[] = [];
   const given: Record<string, string> = {};
   const models: string[] = [];
@@ -97,5 +98,33 @@ export function captureArgs(args: string[], cwd: string = process.cwd()): { args
     ...(what !== "" ? [what] : []),
     ...CAPTURE_OPTIONS.flatMap((option) => (given[option] !== undefined ? [option, given[option]] : [])),
   ].join(" ");
-  return { args: ["-p", command, ...models] };
+  const folder = resolve(cwd, path ?? ".");
+  return {
+    args: ["-p", command, ...models],
+    codebase: folder,
+    ...(given["--into"] === undefined
+      ? {
+          inProject: (projectDir: string) => {
+            // From the project: the codebase is the folder it builds into, said only before words whose first reads as a path.
+            const guide = given["--guide"] !== undefined ? relative(projectDir, resolve(cwd, given["--guide"])) : undefined;
+            if (guide !== undefined && /\s/.test(guide)) return undefined;
+            const words = ["/capture", ...(what !== "" && writtenAsPath(what.split(/\s+/)[0]!) ? [".."] : []), ...(what !== "" ? [what] : []), ...(guide !== undefined ? ["--guide", guide] : [])];
+            return ["-p", words.join(" "), ...models];
+          },
+        }
+      : {}),
+  };
+}
+
+/** `turri capture`, read: the chat's words from here, and the codebase captured. */
+export interface CaptureRun {
+  /** The chat's arguments, for a chat in the folder `turri capture` was run in. */
+  args: string[];
+  /** The codebase captured, resolved. */
+  codebase: string;
+  /**
+   * The chat's arguments for a chat in the codebase's own project - none with --into, which names where the ***plain goes;
+   * none from there when the guide's path from the project holds a space.
+   */
+  inProject?: (projectDir: string) => string[] | undefined;
 }
