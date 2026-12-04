@@ -9,14 +9,15 @@ import { relative, resolve, sep } from "node:path";
  */
 
 export const CAPTURE_USAGE = [
-  "usage: turri capture [path] [what to capture...] [--guide <file>] [--into <folder>] [--harness-model <m>] [--coding-model <m>]",
+  "usage: turri capture [path] [what to capture...] [--guide <file>] [--into <folder>] [--in-place] [--harness-model <m>] [--coding-model <m>]",
   "",
   "Capture the codebase at path (the current folder by default) into ***plain, in its project in <path>/plain - set up",
-  "there building into the codebase (build-into: ..) when it has none, as turri there would: the chat's /capture,",
-  "run unattended - nobody is asked, and turri ends as the capture does. With words, the piece of the codebase they",
+  "there captured from the codebase (capture-from: ..) when it has none, as turri there would, its code regenerated in",
+  "plain_modules/ - or, with --in-place, into the codebase itself (build-into: ..): the chat's /capture, run",
+  "unattended - nobody is asked, and turri ends as the capture does. With words, the piece of the codebase they",
   "name - a functionality, in your words - built on the pieces captured before it; with none, the whole codebase, or",
   "the rest of it after pieces. The chat's agent captures it from a map of the code, with writers for its parts when it",
-  "is large; its working files and report are in .turri/capture/ at the codebase's root. Run it again to go on with a",
+  "is large; its working files and report are in the project's .turri/capture/. Run it again to go on with a",
   "capture that was stopped.",
   "",
   "The first argument is the codebase when it is written as a path - ., .., ./app, ../app, /work/app - or when it is the",
@@ -29,6 +30,7 @@ export const CAPTURE_USAGE = [
   "  --guide <file>       guidance for the capture, or the piece: how you see the ***plain - the modules, the concepts,",
   "                       what to leave out, the order to go in",
   "  --into <folder>      where the ***plain goes, instead of <path>/plain",
+  "  --in-place           the codebase's project builds into it (build-into: ..), its code regenerated there",
   "  --harness-model <m>  the model the chat's agent and its writers write on, and the captured project's harness model",
   "  --coding-model <m>   the captured project's coding model, the one its code is regenerated on",
 ].join("\n");

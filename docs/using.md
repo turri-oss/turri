@@ -13,8 +13,8 @@ Start `turri` anywhere: it opens in the project of the folder it is started in, 
 
 - in a codebase with a `plain/` project, it opens in `plain/`;
 - in a project, or a folder inside one, it opens in that project;
-- in a folder of a codebase whose project builds into it (`build-into:`), it opens in that project;
-- in a codebase of yours with no project, it sets one up in `plain/` inside it - its `config.turri.yaml` saying `build-into: ..`, so the code is built in the codebase itself, on the code there - and opens there, on your global config's models (`turri init-config --global` writes them once);
+- in a folder of a codebase whose project builds into it (`build-into:`) or is captured from it (`capture-from:`), it opens in that project;
+- in a codebase of yours with no project, it sets one up in `plain/` inside it - its `config.turri.yaml` saying `capture-from: ..`, so `/capture` captures the codebase and the code is regenerated in `plain/plain_modules/`, the codebase never written - and opens there, on your global config's models (`turri init-config --global` writes them once). `turri --in-place` sets it up saying `build-into: ..` too, so the code is built in the codebase itself, on the code there - and makes a project set up without it build into its codebase, until a module is built in `plain_modules/`;
 - in an empty folder - a project started from nothing - your home folder or the disk's root, it opens where it is, setting nothing up.
 
 The banner says where it went when it moved, or set a project up. A project inside its codebase keeps turri's own folder, `.turri/`, at the codebase's root, beside your `.git`.

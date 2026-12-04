@@ -3,7 +3,8 @@
 Capture takes an existing codebase - the whole of it, at once or [piece by piece](#piece-by-piece) - and writes down what it does as \*\*\*plain, in a project of its own. From then on you work on the \*\*\*plain: the code is regenerated from it, and the original codebase is abandoned.
 
 ```bash
-cd ~/my-app && turri                  # turri sets the codebase's project up in ./plain, building into it, and runs there
+cd ~/my-app && turri                  # turri sets the codebase's project up in ./plain, captured from it, and runs there
+cd ~/my-app && turri --in-place       # the same, building into the codebase: its code regenerated there, in place
 /capture                              # in the chat: the codebase, into ./plain
 /capture ../other-app --into ../other-plain
 /capture --guide capture-guide.md     # the whole codebase, following your guide
@@ -12,7 +13,7 @@ cd ~/my-app && turri                  # turri sets the codebase's project up in 
 /capture the authoring functionality                    # then authoring, built on billing,
 /capture                                                # then the rest
 
-turri capture [path] [what to capture] [--guide <file>] [--into <folder>]   # unattended: nobody is asked, and turri exits as the capture ends
+turri capture [path] [what to capture] [--guide <file>] [--into <folder>] [--in-place]   # unattended: nobody is asked, and turri exits as the capture ends
 turri capture my-app                                         # the folder my-app, whole
 turri capture the billing functionality --guide billing.md   # a piece of this folder
 ```
@@ -21,7 +22,7 @@ turri capture the billing functionality --guide billing.md   # a piece of this f
 
 The chat's own agent does the capture, there in the chat, from a map of the code that turri makes with no model. turri tells it what must hold and when it is done; how it gets there is its own - a small codebase it reads and writes itself, a large one it may plan from the map and hand to writers, sub-agents side by side. Only you start it - the chat can tell you about it, but cannot run it - since a capture turns conformance tests on in the project it writes. `turri capture` is the same command run unattended: turri in pi's print mode, `turri -p "/capture [path] [what to capture] [--guide <file>] [--into <folder>]"`, which asks nobody and waits for the agent to end. It takes the same words, with one difference: its first argument is the codebase when it is written as a path, as in the chat, or when it is the only one and names a folder - `turri capture my-app`, passed on written as a path. Given with words, the codebase is written as a path: `turri capture ./my-app the billing functionality`. A path, guide or `--into` folder holding a space cannot be given.
 
-Started in a codebase with no project, turri sets one up in its `plain/` and runs there ([where turri opens](using.md#where-turri-opens)): its config says `build-into: ..`, so `/capture` there captures the codebase into it, and the code is regenerated from the \*\*\*plain in the codebase itself, in place - see [into a project that builds into it](https://github.com/turri-oss/turri-core/blob/main/docs/capture.md#into-a-project-that-builds-into-it) in the core's docs. The chat goes on there, with no other folder to open; its working folder is turri's own, `.turri/capture/` at the codebase's root. `turri capture` does the same: the codebase's own project, set up when it has none, and the capture run there - unless `--into` names where the \*\*\*plain goes.
+Started in a codebase with no project, turri sets one up in its `plain/` and runs there ([where turri opens](using.md#where-turri-opens)): its config says `capture-from: ..`, so `/capture` there captures the codebase into it, and the code is regenerated from the \*\*\*plain in `plain/plain_modules/`, the codebase never written. Started with `--in-place`, its config says `build-into: ..` too, and the code is regenerated in the codebase itself, in place - see [into a project that builds into it](https://github.com/turri-oss/turri-core/blob/main/docs/capture.md#into-a-project-that-builds-into-it) in the core's docs; `turri --in-place` later makes a project set up without it build into the codebase, until a module is built in `plain_modules/`. Either way capture copies what of the codebase is neither code nor tests into `plain/base`, named `base-folder: base` - ignored while the project builds into the codebase. The chat goes on there, with no other folder to open. `turri capture` does the same: the codebase's own project, set up when it has none - `--in-place` building into it - and the capture run there, unless `--into` names where the \*\*\*plain goes.
 
 ## How it works
 

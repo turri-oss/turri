@@ -15,7 +15,7 @@ import { CLI_ROOT, extensionInstalledGlobally, themesInstalledGlobally, versionL
 import { dropNoise } from "./quiet.ts";
 import { describeVersion } from "./turri-versions.ts";
 import { REOPEN_FILE_ENV, takeReopening } from "./reopen.ts";
-import { OPENED_ENV } from "./opening.ts";
+import { IN_PLACE_ENV, OPENED_ENV, openOptions } from "./opening.ts";
 /**
  * Start pi with this project's extension and themes already wired in.
  *
@@ -127,12 +127,13 @@ function updatesPi(args: string[]): boolean {
 }
 
 const USAGE = [
-  "usage: turri [options]          open the conversation in this folder's project - set up in plain/ in a codebase with none: pi, with turri's tools and themes loaded",
+  "usage: turri [options]          open the conversation in this folder's project - set up in plain/ in a codebase with none, captured from it: pi, with turri's tools and themes loaded",
   "       turri <command> [args]",
   "       turri --version          turri's version, and pi's",
   "",
   `  ${"options".padEnd(12)} --harness-model <m>  the model you chat with   --coding-model <m>  the model that writes the code`,
   `  ${"".padEnd(12)} --debug  keep what turri writes for debugging it - agents' logs and sessions - as debug: true does`,
+  `  ${"".padEnd(12)} --in-place  build into the codebase turri is started in (build-into: ..), on the code there - by default its project regenerates in plain/plain_modules/`,
   `  ${"".padEnd(12)} --use-theme <t>  another theme than turri-dark - and every option of pi's own`,
   "",
   ...Object.entries(COMMANDS).map(([name, { blurb }]) => `  ${name.padEnd(12)} ${blurb}`),
@@ -147,15 +148,17 @@ const USAGE = [
 ].join("\n");
 
 dropNoise();
-// --debug, for any command and for the conversation: TURRI_DEBUG for this run, and the pi it starts - taken out before
-// the rest is read, so a command never sees it.
-const argv = withoutDebug(process.argv.slice(2));
+// --debug, for any command and for the conversation: TURRI_DEBUG for this run, and the pi it starts - and --in-place,
+// for the conversation and turri capture: a codebase's project builds into it (opening.ts). Both taken out before the
+// rest is read, so a command never sees them.
+const argv = withoutTurriFlags(process.argv.slice(2));
 const [command, ...rest] = argv;
 
-function withoutDebug(args: string[]): string[] {
+function withoutTurriFlags(args: string[]): string[] {
   const kept: string[] = [];
   for (const arg of args) {
     if (arg === "--debug") process.env.TURRI_DEBUG = "1";
+    else if (arg === "--in-place") process.env[IN_PLACE_ENV] = "1";
     else kept.push(arg);
   }
   return kept;
@@ -201,7 +204,7 @@ if (command === "capture") {
   // kind, is captured from here.
   if (run.inProject !== undefined) {
     const { openProject } = await import("@turri-dev/core/project");
-    const opened = await openProject(run.codebase);
+    const opened = await openProject(run.codebase, openOptions());
     const there = (opened.found === "set-up" || opened.found === "plain-folder") && opened.codebase === run.codebase ? run.inProject(opened.dir) : undefined;
     if (there !== undefined) {
       if (opened.note !== undefined) console.error(opened.note);
