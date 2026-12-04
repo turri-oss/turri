@@ -95,6 +95,9 @@ let jellyfishFrame = 0;
 
 /** The frame the jellyfish is on: the one its sequence has at this point. */
 export const shownFrame = () => JELLYFISH_SEQUENCE[jellyfishFrame % JELLYFISH_SEQUENCE.length]!;
+
+/** The step of its sequence the jellyfish is at: which of the mark's frames, drawn in text, shows (JELLYFISH_TEXT_FRAMES). */
+export const shownStep = () => jellyfishFrame % JELLYFISH_SEQUENCE.length;
 let jellyfishTimer: ReturnType<typeof setInterval> | undefined;
 
 /**
@@ -223,7 +226,7 @@ class Banner implements Component {
     const text = this.lines.flatMap((line) => wrapTextWithAnsi(line, Math.max(1, width - 1 - left)));
     const height = Math.max(text.length, placed?.rows ?? 0);
     const above = Math.floor((height - text.length) / 2);
-    const drawn = placed?.kind === "text" ? placed.frames[shownFrame()]! : undefined;
+    const drawn = placed?.kind === "text" ? placed.frames[shownStep()]! : undefined;
     const rows = Array.from({ length: height }, (_, row) => {
       const line = text[row - above];
       const jellyfish = drawn !== undefined ? (drawn[row] ?? " ".repeat(placed!.columns)) : " ".repeat(placed?.columns ?? 0);

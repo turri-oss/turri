@@ -46,6 +46,13 @@ ProcessTerminal.prototype.setTitle = function (title: string) {
   setTitle.call(this, title.replace(/^π(?= |$)/, "🪼 turri"));
 };
 
+// The program it is, as a terminal that follows its status hears it (OSC 7501's `app`): pi names itself, and Rex draws
+// the tab's icon from it.
+const setProgramStatus = ProcessTerminal.prototype.setProgramStatus;
+ProcessTerminal.prototype.setProgramStatus = function (status: Parameters<typeof setProgramStatus>[0]) {
+  setProgramStatus.call(this, status.app === "pi" ? { ...status, app: "turri" } : status);
+};
+
 // Leaving turri leaves the terminal as it was, the command run its only trace. pi's fullscreen screen - its default -
 // writes the conversation out to the terminal on the way out, unless its `fullscreenExitOutput` is `resume-hint`, which
 // is answered for this run as `quietStartup` is; the line it prints instead, to resume the session, is left out too:
@@ -66,6 +73,8 @@ process.stdout.write = ((chunk: unknown, ...rest: unknown[]) =>
 const setup = pathToFileURL(join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli", "setup.js")).href;
 const { setupCli } = (await import(setup)) as { setupCli: () => void };
 setupCli();
+// pi names the process after itself: what lists the processes - ps, a terminal's process view - would say pi.
+process.title = "turri";
 
 // pi's terminal - not its print, json or rpc modes, nor a run given its input on stdin - holds several chats, and
 // records them for `turri --continue`, which opens them all again: the first as pi's own session, the rest beside it.

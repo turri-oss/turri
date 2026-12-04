@@ -5,7 +5,7 @@ import { sgr } from "./regenerate/plain-palette.ts";
  * swims a while, then sinks back to the floor and the polyp grows again - the design system's hero and its lifecycle
  * (its pixel kit's `sprite("hero")` and `cycleFrames()`, ported here pixel for pixel). The banner's pictures are
  * rendered from these frames (scripts/jellyfish-frames.mjs writes assets/jellyfish/); where a terminal shows no
- * images the same frames are drawn here in half blocks, at a third of the size.
+ * images, turri's mark is drawn here in half blocks instead, its pixels appearing and vanishing on the same clock.
  */
 
 /**
@@ -234,26 +234,51 @@ export const JELLYFISH_REST = JELLYFISH_SEQUENCE.indexOf(SWIM);
 /** How long each frame shows. */
 export const JELLYFISH_FRAME_MS = 150;
 
-/** How much smaller the frames are drawn in half blocks: a cell is a block of SHRINK pixels square. */
-const SHRINK = 3;
-
 /**
- * A frame a third of the size: each block drawn as the pixel at its middle. What most of a block is would run the
- * tentacles, two pixels apart, together into one fringe; its middle keeps strands apart.
+ * turri's mark - the logo's jellyfish, pixel for pixel: its bell, its gut, its tentacles. A terminal that shows no images
+ * draws it in place of the lifecycle, which, cut down to half blocks, ran its strands together into noise.
  */
-function shrink(pixels: string[]): string[] {
-  const middle = Math.floor(SHRINK / 2);
-  const rows: string[] = [];
-  for (let y = middle; y < pixels.length; y += SHRINK) {
-    let row = "";
-    for (let x = middle; x < pixels[0]!.length; x += SHRINK) row += pixels[y]![x]!;
-    rows.push(row);
+const MARK = ["..ppp..", ".ppppp.", "pppoppp", "ppppppp", ".......", ".N.N.N.", ".N.N.N.", "N..N..N"];
+
+/** How many of a picture's pixels square each of the mark's is: one - a column wide and half a row tall, square. */
+const MARK_SCALE = 1;
+
+/** The mark's pixels, in the order they appear: scattered over it, the same every time. */
+const MARK_ORDER = (() => {
+  const cells = MARK.flatMap((row, y) => [...row].flatMap((pixel, x) => (pixel === "." ? [] : [[x, y] as [number, number]])));
+  let seed = 7;
+  const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let i = cells.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [cells[i], cells[j]] = [cells[j]!, cells[i]!];
   }
-  return rows;
+  return cells;
+})();
+
+/** The mark with its first `shown` pixels in MARK_ORDER, MARK_SCALE times its size. */
+function markShowing(shown: number): string[] {
+  const on = new Set(MARK_ORDER.slice(0, shown).map(([x, y]) => `${x},${y}`));
+  return MARK.flatMap((row, y) => {
+    const scaled = [...row].map((pixel, x) => (on.has(`${x},${y}`) ? pixel : ".").repeat(MARK_SCALE)).join("");
+    return Array.from({ length: MARK_SCALE }, () => scaled);
+  });
 }
 
-/** The frames as a terminal without images draws them, in half blocks: the same order, a third of the size. */
-export const JELLYFISH_TEXT_FRAMES: string[][] = JELLYFISH_FRAMES.map(shrink);
+/**
+ * The frames a terminal without images draws, in half blocks: one a step of JELLYFISH_SEQUENCE, on the same clock as the
+ * picture - the mark's pixels appearing while the polyp grows, the mark whole while the jellyfish swims, and vanishing
+ * as it sinks - so it rests whole where the picture rests swimming.
+ */
+export const JELLYFISH_TEXT_FRAMES: string[][] = (() => {
+  const total = MARK_ORDER.length;
+  const swimFrom = JELLYFISH_SEQUENCE.indexOf(SWIM);
+  const swimTo = JELLYFISH_SEQUENCE.findLastIndex((frame) => frame >= SWIM);
+  return JELLYFISH_SEQUENCE.map((_, step) => {
+    if (step >= swimFrom && step <= swimTo) return markShowing(total);
+    if (step < swimFrom) return markShowing(Math.round((total * step) / swimFrom));
+    return markShowing(Math.round((total * (JELLYFISH_SEQUENCE.length - 1 - step)) / (JELLYFISH_SEQUENCE.length - 1 - swimTo)));
+  });
+})();
 
 /** A colour laid over another, `alpha` of it showing. */
 function over(hex: string, under: string, alpha: number): string {
