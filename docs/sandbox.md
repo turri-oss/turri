@@ -108,7 +108,7 @@ What a launch starts runs on your machine unfenced: you asked to try the softwar
 
 ## What turri keeps beside the code
 
-It lives in `plain_modules/.turri`, which ignores itself in git:
+It lives in `plain_modules/.turri`, which git ignores but for its `.gitignore`:
 
 | | |
 | --- | --- |
