@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { focusOf, lineDiff, type MarkedPage } from "@turri-dev/core";
 import { createSidePanel } from "../../src/regenerate/side-panel.ts";
@@ -28,8 +28,11 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** The pages the core marked for a case - its `at`th map - in this test's project folder. */
-const marked = (name: string, at = 0): MarkedPage[] => JSON.parse(JSON.stringify(MARKED[name]![at]).split("<dir>").join(dir)) as MarkedPage[];
+/**
+ * The pages the core marked for a case - its `at`th map - in this test's project folder: each `<dir>/<name>` a place on
+ * disk, as the core joins it on this OS, escaped for JSON (a Windows path's backslashes).
+ */
+const marked = (name: string, at = 0): MarkedPage[] => JSON.parse(JSON.stringify(MARKED[name]![at]).split("<dir>/").join(JSON.stringify(dir + sep).slice(1, -1))) as MarkedPage[];
 
 const id = (text: string) => text;
 /** A style that shows what is struck, added and removed as text. */

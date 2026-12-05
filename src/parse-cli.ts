@@ -24,12 +24,26 @@ let json = false;
 
 for (let i = 0; i < argv.length; i += 1) {
   const arg = argv[i]!;
-  if (arg === "--template-dir") templateDirs.push(argv[++i]!);
-  else if (arg === "--json") json = true;
+  if (arg === "--template-dir") {
+    const dir = argv[++i];
+    if (dir === undefined || dir.startsWith("--")) {
+      console.error(`${USAGE}\n\n--template-dir needs a directory${dir !== undefined ? `, not the option ${dir}` : ""}.`);
+      process.exit(1);
+    }
+    templateDirs.push(dir);
+  } else if (arg === "--json") json = true;
   else if (arg === "-h" || arg === "--help") {
     console.log(USAGE);
     process.exit(0);
+  } else if (arg.startsWith("-")) {
+    // An option it does not take is refused: a mistyped one is said, never ignored.
+    console.error(`${USAGE}\n\nNo such option: ${arg}.`);
+    process.exit(1);
   } else positional.push(arg);
+}
+if (positional.length > 1) {
+  console.error(`${USAGE}\n\nOne file or directory at most - not ${positional.join(" ")}.`);
+  process.exit(1);
 }
 
 const target = positional[0] ?? ".";

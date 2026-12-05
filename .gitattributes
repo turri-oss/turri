@@ -1,2 +1,5 @@
+# Text is LF on every OS: the genome, standard library, fixtures and snapshots are read and compared byte for byte,
+# and Git for Windows would otherwise check them out CRLF (core.autocrlf=true).
+* text=auto eol=lf
 *.sh text eol=lf
 Dockerfile text eol=lf
