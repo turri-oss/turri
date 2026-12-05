@@ -38,7 +38,7 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.6.0",
     "@earendil-works/pi-tui": "1.6.0",
-    "@turri-dev/core": "0.6.1-next.a02080e"
+    "@turri-dev/core": "0.6.1-next.737f1f0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
