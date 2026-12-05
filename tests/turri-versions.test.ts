@@ -4,27 +4,37 @@ import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { newerThan, PACKAGE_NAME, removalOf, turrisOnPath, versionFindings } from "../src/turri-versions.ts";
 
-// A machine with turris installed in several places, each an npm prefix - bin/turri linking into lib/node_modules - as
-// a global install under each Node version is.
+// A machine with turris installed in several places, each an npm prefix, as a global install under each Node version
+// is: on macOS and Linux bin/turri linking into lib/node_modules, on Windows npm's launchers in the prefix itself.
 let dir: string;
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), "turri-versions-")));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-/** turri `version` installed under the prefix `name`: its bin folder, for the PATH. */
-function installed(name: string, version: string, options: { clone?: boolean } = {}): { bin: string; root: string } {
-  const root = join(dir, name, "lib", "node_modules", "@turri-dev", "cli");
+const windows = process.platform === "win32";
+
+/** turri `version` installed under the prefix `name`, as npm installs it on this OS: the folder for the PATH, the launcher a bare `turri` finds there, and the package. */
+function installed(name: string, version: string, options: { clone?: boolean } = {}): { bin: string; turri: string; prefix: string; root: string } {
+  const prefix = join(dir, name);
+  const root = windows ? join(prefix, "node_modules", "@turri-dev", "cli") : join(prefix, "lib", "node_modules", "@turri-dev", "cli");
   mkdirSync(join(root, "bin"), { recursive: true });
   writeFileSync(join(root, "package.json"), JSON.stringify({ name: PACKAGE_NAME, version }));
   writeFileSync(join(root, "bin", "turri.mjs"), "#!/usr/bin/env node\n");
-  chmodSync(join(root, "bin", "turri.mjs"), 0o755);
   if (options.clone === true) mkdirSync(join(root, ".git"));
-  const bin = join(dir, name, "bin");
+  if (windows) {
+    for (const launcher of ["turri.cmd", "turri.ps1", "turri"]) writeFileSync(join(prefix, launcher), "@echo off\n");
+    return { bin: prefix, turri: join(prefix, "turri.cmd"), prefix, root };
+  }
+  chmodSync(join(root, "bin", "turri.mjs"), 0o755);
+  const bin = join(prefix, "bin");
   mkdirSync(bin, { recursive: true });
   symlinkSync(join(root, "bin", "turri.mjs"), join(bin, "turri"));
-  return { bin, root };
+  return { bin, turri: join(bin, "turri"), prefix, root };
 }
+
+/** What a person is told to do once a turri is off the PATH: their shell remembers where it found one, except on Windows. */
+const RESHELL = windows ? "then open a new terminal" : "then `hash -r`, or a new terminal - the shell remembers where it last found turri";
 
 describe("turri's versions", () => {
   it("are compared by major, minor and patch - a release over its prereleases", () => {
@@ -43,8 +53,8 @@ describe("the turris on the PATH", () => {
     const now = installed("node-24", "0.2.0");
     const found = turrisOnPath([old.bin, join(dir, "nothing-here"), now.bin].join(delimiter), now.root);
     expect(found.map((turri) => [turri.path, turri.version, turri.runs, turri.self])).toEqual([
-      [join(old.bin, "turri"), "0.1.24", true, false],
-      [join(now.bin, "turri"), "0.2.0", false, true],
+      [old.turri, "0.1.24", true, false],
+      [now.turri, "0.2.0", false, true],
     ]);
   });
 
@@ -55,11 +65,11 @@ describe("the turris on the PATH", () => {
     // The old turri running - as the person who installed 0.2.0 and typed turri would have it.
     const [finding] = versionFindings({ onPath, self: { version: "0.1.24", clone: false, root: old.root } });
     expect(finding!.kind).toBe("shadowed");
-    expect(finding!.text).toBe(`turri 0.2.0 is installed too, at ${join(now.bin, "turri")}, but this turri 0.1.24 comes first on your PATH - a bare \`turri\` runs the older one`);
+    expect(finding!.text).toBe(`turri 0.2.0 is installed too, at ${now.turri}, but this turri 0.1.24 comes first on your PATH - a bare \`turri\` runs the older one`);
     expect(finding!.short).toBe("turri 0.2.0 is installed, but this older turri 0.1.24 comes first on your PATH - turri doctor shows which, and how to fix it");
-    expect(finding!.fixes[0]).toBe(`take ${join(old.bin, "turri")} (turri 0.1.24, this one) off the PATH: npm uninstall -g ${PACKAGE_NAME} --prefix ${join(dir, "node-22")}   (or delete ${join(old.bin, "turri")})`);
-    expect(finding!.fixes).toContain("then `hash -r`, or a new terminal - the shell remembers where it last found turri");
-    expect(finding!.fixes.at(-1)).toBe(`meanwhile, run the newer one by its path - ${join(now.bin, "turri")} - or npx ${PACKAGE_NAME}@latest`);
+    expect(finding!.fixes[0]).toBe(`take ${old.turri} (turri 0.1.24, this one) off the PATH: npm uninstall -g ${PACKAGE_NAME} --prefix ${old.prefix}   (or delete ${old.turri})`);
+    expect(finding!.fixes).toContain(RESHELL);
+    expect(finding!.fixes.at(-1)).toBe(`meanwhile, run the newer one by its path - ${now.turri} - or npx ${PACKAGE_NAME}@latest`);
   });
 
   it("say when the newer one is run by its path while a bare turri runs an older one", () => {
@@ -68,7 +78,7 @@ describe("the turris on the PATH", () => {
     const onPath = turrisOnPath([old.bin, now.bin].join(delimiter), now.root);
     const findings = versionFindings({ onPath, self: { version: "0.2.0", clone: false, root: now.root } });
     expect(findings.map((finding) => finding.kind)).toEqual(["behind"]);
-    expect(findings[0]!.short).toBe(`a bare turri runs an older turri, 0.1.24, from ${join(old.bin, "turri")} - turri doctor shows how to fix it`);
+    expect(findings[0]!.short).toBe(`a bare turri runs an older turri, 0.1.24, from ${old.turri} - turri doctor shows how to fix it`);
   });
 
   it("say nothing when the one that runs is the newest", () => {
@@ -79,9 +89,9 @@ describe("the turris on the PATH", () => {
   });
 
   it("say how each is taken off: by its nvm Node version, its linked clone, or its npm prefix", () => {
-    expect(removalOf({ path: "/home/a/.nvm/versions/node/v22.19.0/bin/turri", clone: false, root: "/x" })).toBe(`nvm exec v22.19.0 npm uninstall -g ${PACKAGE_NAME}`);
-    expect(removalOf({ path: "/usr/local/bin/turri", clone: true, root: "/home/a/turri" })).toBe(`npm unlink -g ${PACKAGE_NAME}   (it links a clone, /home/a/turri)`);
-    expect(removalOf({ path: "/opt/old/bin/turri", clone: false, root: "/x" })).toBe(`npm uninstall -g ${PACKAGE_NAME} --prefix /opt/old   (or delete /opt/old/bin/turri)`);
+    expect(removalOf({ path: "/home/a/.nvm/versions/node/v22.19.0/bin/turri", clone: false, root: "/x" }, "linux")).toBe(`nvm exec v22.19.0 npm uninstall -g ${PACKAGE_NAME}`);
+    expect(removalOf({ path: "/usr/local/bin/turri", clone: true, root: "/home/a/turri" }, "linux")).toBe(`npm unlink -g ${PACKAGE_NAME}   (it links a clone, /home/a/turri)`);
+    expect(removalOf({ path: "/opt/old/bin/turri", clone: false, root: "/x" }, "linux")).toBe(`npm uninstall -g ${PACKAGE_NAME} --prefix /opt/old   (or delete /opt/old/bin/turri)`);
   });
 });
 
